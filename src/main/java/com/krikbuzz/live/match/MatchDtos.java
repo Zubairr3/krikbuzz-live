@@ -1,0 +1,52 @@
+package com.krikbuzz.live.match;
+
+import com.krikbuzz.live.match.ScoreService.InningsScore;
+import java.time.Instant;
+import java.util.List;
+
+public final class MatchDtos {
+
+    private MatchDtos() {
+    }
+
+    public record MatchDto(String id, String title, String teamA, String teamB, MatchStatus status, int maxOvers) {
+        public static MatchDto from(Match m) {
+            return new MatchDto(m.getId(), m.getTitle(), m.getTeamA(), m.getTeamB(), m.getStatus(), m.getMaxOvers());
+        }
+    }
+
+    /** The shape of a ball over REST and over the WebSocket: {@code type} is always "ball". */
+    public record BallDto(
+            String type,
+            long seq,
+            String matchId,
+            int innings,
+            int over,
+            int ballInOver,
+            String overLabel,
+            String batter,
+            String bowler,
+            int runs,
+            int extras,
+            int totalRuns,
+            ExtraType extraType,
+            boolean legal,
+            boolean wicket,
+            String wicketType,
+            String commentary,
+            Instant createdAt) {
+
+        public static BallDto from(Ball b) {
+            return new BallDto("ball", b.getSeq(), b.getMatchId(), b.getInnings(), b.getOver(),
+                    b.getBallInOver(), b.getOver() + "." + b.getBallInOver(), b.getBatter(), b.getBowler(),
+                    b.getRuns(), b.getExtras(), b.totalRuns(), b.getExtraType(), b.isLegal(), b.isWicket(),
+                    b.getWicketType(), b.getCommentary(), b.getCreatedAt());
+        }
+    }
+
+    public record BallsResponse(List<BallDto> balls) {
+    }
+
+    public record ScoreboardResponse(String matchId, MatchStatus status, long lastSeq, List<InningsScore> innings) {
+    }
+}
