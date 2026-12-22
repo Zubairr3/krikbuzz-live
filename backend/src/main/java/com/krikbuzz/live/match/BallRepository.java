@@ -14,4 +14,10 @@ public interface BallRepository extends JpaRepository<Ball, Long> {
     Optional<Ball> findTopByMatchIdOrderBySeqDesc(String matchId);
 
     Optional<Ball> findTopByMatchIdAndInningsOrderBySeqDesc(String matchId, int innings);
+
+    /** The most recent delivery of one innings within one round. */
+    Optional<Ball> findTopByMatchIdAndRoundNoAndInningsOrderBySeqDesc(String matchId, int roundNo, int innings);
+
+    /** Every ball of one round, oldest first. */
+    List<Ball> findByMatchIdAndRoundNoOrderBySeqAsc(String matchId, int roundNo);
 }

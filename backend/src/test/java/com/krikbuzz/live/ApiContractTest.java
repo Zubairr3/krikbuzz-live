@@ -1,5 +1,7 @@
 package com.krikbuzz.live;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
@@ -165,8 +167,131 @@ class ApiContractTest {
         mvc.perform(post("/api/matches/demo/simulate").header("Authorization", "Bearer " + signupToken()))
                 .andExpect(status().isForbidden());
 
-        mvc.perform(post("/api/matches/demo/simulate").header("Authorization", "Bearer " + adminToken()))
-                .andExpect(status().isNotImplemented()); // passes the role check; simulator is a Day 2 task
+        // balls=1 bowls one delivery synchronously, so the test never leaves a scheduler running.
+        mvc.perform(post("/api/matches/demo/simulate").param("balls", "1")
+                        .header("Authorization", "Bearer " + adminToken()))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void adminCanBowlBallsAndTheyAppearInTheFeedInOrder() throws Exception {
+        String token = adminToken();
+        String res = mvc.perform(post("/api/matches/demo/simulate").param("balls", "3")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.matchId", is("demo")))
+                .andExpect(jsonPath("$.appended", is(3)))
+                .andReturn().getResponse().getContentAsString();
+        long lastSeq = json.readTree(res).get("lastSeq").asLong();
+
+        mvc.perform(get("/api/matches/demo/balls").param("since", String.valueOf(lastSeq - 3)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.balls", hasSize(3)))
+                .andExpect(jsonPath("$.balls[0].seq", is((int) lastSeq - 2)))
+                .andExpect(jsonPath("$.balls[2].seq", is((int) lastSeq)));
+    }
+
+    @Test
+    void simulateRejectsUnknownMatchAndSillyBallCounts() throws Exception {
+        String auth = "Bearer " + adminToken();
+        mvc.perform(post("/api/matches/nope/simulate").param("balls", "1").header("Authorization", auth))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/matches/demo/simulate").param("balls", "-1").header("Authorization", auth))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/matches/demo/simulate").param("balls", "121").header("Authorization", auth))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void ballsSinceReturnsEveryStoredBallAcrossRoundsInAscendingOrder() throws Exception {
+        String id = "t-" + UUID.randomUUID();
+        matches.save(new Match(id, "Three rounds", "A", "B", MatchStatus.LIVE, 5));
+        for (int round = 1; round <= 3; round++) { // seq 1-4 round 1, 5-8 round 2, 9-12 round 3
+            for (int i = 0; i < 4; i++) {
+                ballService.append(id, new BallInput(1, "B", "W", i, 0, ExtraType.NONE, false, null, round));
+            }
+        }
+
+        mvc.perform(get("/api/matches/{id}/balls", id).param("since", "0"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.balls", hasSize(12)))
+                .andExpect(jsonPath("$.balls[*].seq", contains(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12)))
+                .andExpect(jsonPath("$.balls[*].round", contains(1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3)));
+
+        // A client whose last seq was in round 1 gets the rest of round 1 and all of rounds 2 and 3.
+        mvc.perform(get("/api/matches/{id}/balls", id).param("since", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.balls[*].seq", contains(3, 4, 5, 6, 7, 8, 9, 10, 11, 12)));
+
+        // A client whose last seq was exactly on a round boundary.
+        mvc.perform(get("/api/matches/{id}/balls", id).param("since", "4"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.balls[*].seq", contains(5, 6, 7, 8, 9, 10, 11, 12)));
+
+        // Fully caught up.
+        mvc.perform(get("/api/matches/{id}/balls", id).param("since", "12"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.balls", hasSize(0)));
+    }
+
+    @Test
+    void theSimulatedDemoKeepsEveryBallAcrossManyRoundsAndSeqNeverResets() throws Exception {
+        String auth = "Bearer " + adminToken();
+        String last = "";
+        for (int call = 0; call < 4; call++) { // 4 x 120 = 480 balls, several 5-over rounds
+            last = mvc.perform(post("/api/matches/demo/simulate").param("balls", "120")
+                            .header("Authorization", auth))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+        }
+        long lastSeq = json.readTree(last).get("lastSeq").asLong();
+        assertThat(lastSeq).isGreaterThanOrEqualTo(480);
+
+        String body = mvc.perform(get("/api/matches/demo/balls").param("since", "0"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        var balls = json.readTree(body).get("balls");
+
+        assertThat(balls.size()).as("nothing was deleted: one stored ball per seq").isEqualTo((int) lastSeq);
+        int previousRound = 0;
+        int roundChanges = 0;
+        for (int i = 0; i < balls.size(); i++) {
+            assertThat(balls.get(i).get("seq").asLong()).isEqualTo(i + 1L); // ascending, gapless, from 1
+            int round = balls.get(i).get("round").asInt();
+            assertThat(round).isGreaterThanOrEqualTo(previousRound);
+            if (round != previousRound && previousRound != 0) {
+                roundChanges++;
+            }
+            previousRound = round;
+        }
+        assertThat(roundChanges).as("the stored feed spans several rounds").isGreaterThanOrEqualTo(3);
+
+        // And a reconnecting client from an early seq gets everything after it.
+        mvc.perform(get("/api/matches/demo/balls").param("since", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.balls", hasSize((int) lastSeq - 10)))
+                .andExpect(jsonPath("$.balls[0].seq", is(11)));
+    }
+
+    @Test
+    void scoreboardScoresOnlyTheLatestRoundWhileTheFeedKeepsEveryBall() throws Exception {
+        String id = "t-" + UUID.randomUUID();
+        matches.save(new Match(id, "Looping match", "A", "B", MatchStatus.LIVE, 5));
+        ballService.append(id, new BallInput(1, "B", "W", 6, 0, ExtraType.NONE, false, null, 1)); // round 1: 6 runs
+        ballService.append(id, new BallInput(1, "B", "W", 1, 0, ExtraType.NONE, false, null, 2)); // round 2: 1 run
+
+        mvc.perform(get("/api/matches/{id}/scoreboard", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.round", is(2)))
+                .andExpect(jsonPath("$.lastSeq", is(2)))
+                .andExpect(jsonPath("$.innings", hasSize(1)))
+                .andExpect(jsonPath("$.innings[0].runs", is(1)));
+
+        mvc.perform(get("/api/matches/{id}/balls", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.balls", hasSize(2)))
+                .andExpect(jsonPath("$.balls[0].round", is(1)))
+                .andExpect(jsonPath("$.balls[1].round", is(2)));
     }
 
     @Test
@@ -231,6 +356,7 @@ class ApiContractTest {
 
         mvc.perform(get("/api/matches/{id}/scoreboard", id))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.round", is(1)))
                 .andExpect(jsonPath("$.lastSeq", is(3)))
                 .andExpect(jsonPath("$.innings[0].runs", is(5)))
                 .andExpect(jsonPath("$.innings[0].wickets", is(1)))

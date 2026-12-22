@@ -20,6 +20,7 @@ public final class MatchDtos {
             String type,
             long seq,
             String matchId,
+            int round,
             int innings,
             int over,
             int ballInOver,
@@ -37,7 +38,7 @@ public final class MatchDtos {
             Instant createdAt) {
 
         public static BallDto from(Ball b) {
-            return new BallDto("ball", b.getSeq(), b.getMatchId(), b.getInnings(), b.getOver(),
+            return new BallDto("ball", b.getSeq(), b.getMatchId(), b.getRoundNo(), b.getInnings(), b.getOver(),
                     b.getBallInOver(), b.getOver() + "." + b.getBallInOver(), b.getBatter(), b.getBowler(),
                     b.getRuns(), b.getExtras(), b.totalRuns(), b.getExtraType(), b.isLegal(), b.isWicket(),
                     b.getWicketType(), b.getCommentary(), b.getCreatedAt());
@@ -47,6 +48,8 @@ public final class MatchDtos {
     public record BallsResponse(List<BallDto> balls) {
     }
 
-    public record ScoreboardResponse(String matchId, MatchStatus status, long lastSeq, List<InningsScore> innings) {
+    /** {@code round} is the run-through being scored; the scoreboard never mixes rounds. */
+    public record ScoreboardResponse(String matchId, MatchStatus status, int round, long lastSeq,
+                                     List<InningsScore> innings) {
     }
 }

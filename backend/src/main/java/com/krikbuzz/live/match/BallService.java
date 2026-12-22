@@ -31,7 +31,8 @@ public class BallService {
 
         int over = 0;
         int legalInOver = 0;
-        Optional<Ball> previous = balls.findTopByMatchIdAndInningsOrderBySeqDesc(matchId, input.innings());
+        Optional<Ball> previous = balls.findTopByMatchIdAndRoundNoAndInningsOrderBySeqDesc(
+                matchId, input.round(), input.innings());
         if (previous.isPresent()) {
             Ball p = previous.get();
             if (p.getBallInOver() >= 6) {
@@ -44,7 +45,7 @@ public class BallService {
         }
         int ballInOver = legalInOver + (input.extraType().isLegalDelivery() ? 1 : 0);
 
-        Ball ball = new Ball(matchId, seq, input.innings(), over, ballInOver,
+        Ball ball = new Ball(matchId, input.round(), seq, input.innings(), over, ballInOver,
                 input.batter().trim(), input.bowler().trim(), input.runs(), input.extras(),
                 input.extraType(), input.wicket(), input.wicket() ? input.wicketType().trim() : null);
         return balls.save(ball);
@@ -56,5 +57,15 @@ public class BallService {
 
     public List<Ball> all(String matchId) {
         return balls.findByMatchIdOrderBySeqAsc(matchId);
+    }
+
+    /** The most recently stored delivery of the match, if any. */
+    public Optional<Ball> latest(String matchId) {
+        return balls.findTopByMatchIdOrderBySeqDesc(matchId);
+    }
+
+    /** Every ball of one round, oldest first. Used for the scoreboard, which scores one round only. */
+    public List<Ball> inRound(String matchId, int round) {
+        return balls.findByMatchIdAndRoundNoOrderBySeqAsc(matchId, round);
     }
 }

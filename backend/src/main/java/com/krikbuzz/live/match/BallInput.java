@@ -1,6 +1,9 @@
 package com.krikbuzz.live.match;
 
-/** What happens on a delivery. The server adds seq, over and ball-in-over when it stores it. */
+/**
+ * What happens on a delivery. The server adds seq, over and ball-in-over when it stores it.
+ * {@code round} is which run-through of the match this is (1 for an ordinary match).
+ */
 public record BallInput(
         int innings,
         String batter,
@@ -9,10 +12,20 @@ public record BallInput(
         int extras,
         ExtraType extraType,
         boolean wicket,
-        String wicketType) {
+        String wicketType,
+        int round) {
+
+    /** A delivery in round 1, the only round of an ordinary match. */
+    public BallInput(int innings, String batter, String bowler, int runs, int extras, ExtraType extraType,
+                     boolean wicket, String wicketType) {
+        this(innings, batter, bowler, runs, extras, extraType, wicket, wicketType, 1);
+    }
 
     /** Rejects deliveries that can't happen in cricket, so the scorecard can never be corrupted. */
     public void validate() {
+        if (round < 1) {
+            throw new IllegalArgumentException("round must be 1 or greater");
+        }
         if (innings < 1 || innings > 2) {
             throw new IllegalArgumentException("innings must be 1 or 2");
         }

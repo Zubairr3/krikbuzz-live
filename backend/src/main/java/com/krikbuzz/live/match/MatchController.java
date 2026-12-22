@@ -5,6 +5,7 @@ import com.krikbuzz.live.match.MatchDtos.BallsResponse;
 import com.krikbuzz.live.match.MatchDtos.MatchDto;
 import com.krikbuzz.live.match.MatchDtos.ScoreboardResponse;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -45,9 +46,11 @@ public class MatchController {
     @GetMapping("/{id}/scoreboard")
     public ScoreboardResponse scoreboard(@PathVariable String id) {
         Match match = requireMatch(id);
-        List<Ball> all = ballService.all(id);
-        long lastSeq = all.isEmpty() ? 0 : all.get(all.size() - 1).getSeq();
-        return new ScoreboardResponse(id, match.getStatus(), lastSeq, scoreService.compute(all));
+        Optional<Ball> last = ballService.latest(id);
+        int round = last.map(Ball::getRoundNo).orElse(1);
+        long lastSeq = last.map(Ball::getSeq).orElse(0L);
+        List<Ball> balls = ballService.inRound(id, round); // only the current round is scored
+        return new ScoreboardResponse(id, match.getStatus(), round, lastSeq, scoreService.compute(balls));
     }
 
     private Match requireMatch(String id) {
