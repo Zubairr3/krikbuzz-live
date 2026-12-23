@@ -1,4 +1,4 @@
-package com.krikbuzz.live.auth;
+package com.krikbuzz.live.auth.dto;
 
 import com.krikbuzz.live.user.Role;
 import com.krikbuzz.live.user.User;

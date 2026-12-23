@@ -1,6 +1,6 @@
 package com.krikbuzz.live.realtime;
 
-import com.krikbuzz.live.match.MatchRepository;
+import com.krikbuzz.live.match.repository.MatchRepository;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import org.springframework.http.HttpStatus;

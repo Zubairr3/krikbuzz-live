@@ -5,10 +5,10 @@ import static org.awaitility.Awaitility.await;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.krikbuzz.live.match.Ball;
-import com.krikbuzz.live.match.Match;
-import com.krikbuzz.live.match.MatchRepository;
-import com.krikbuzz.live.match.MatchStatus;
+import com.krikbuzz.live.match.entity.Ball;
+import com.krikbuzz.live.match.entity.Match;
+import com.krikbuzz.live.match.repository.MatchRepository;
+import com.krikbuzz.live.match.entity.MatchStatus;
 import com.krikbuzz.live.simulator.MatchSimulator;
 import java.net.URI;
 import java.net.http.HttpClient;

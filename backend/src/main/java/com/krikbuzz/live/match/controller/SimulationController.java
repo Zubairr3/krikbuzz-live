@@ -1,4 +1,4 @@
-package com.krikbuzz.live.match;
+package com.krikbuzz.live.match.controller;
 
 import com.krikbuzz.live.simulator.MatchSimulator;
 import java.util.LinkedHashMap;
@@ -11,6 +11,11 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+
+import com.krikbuzz.live.match.entity.Ball;
+import com.krikbuzz.live.match.entity.Match;
+import com.krikbuzz.live.match.repository.MatchRepository;
+import com.krikbuzz.live.match.service.BallService;
 /**
  * Admin-only. The role check lives in SecurityConfig (POST /api/matches/&#42;/simulate requires ADMIN),
  * so it is enforced before this method runs.

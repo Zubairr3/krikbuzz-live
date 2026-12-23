@@ -1,10 +1,10 @@
 package com.krikbuzz.live.simulator;
 
-import com.krikbuzz.live.match.Ball;
-import com.krikbuzz.live.match.BallInput;
-import com.krikbuzz.live.match.BallService;
-import com.krikbuzz.live.match.Match;
-import com.krikbuzz.live.match.MatchRepository;
+import com.krikbuzz.live.match.entity.Ball;
+import com.krikbuzz.live.match.dto.BallInput;
+import com.krikbuzz.live.match.service.BallService;
+import com.krikbuzz.live.match.entity.Match;
+import com.krikbuzz.live.match.repository.MatchRepository;
 import jakarta.annotation.PreDestroy;
 import java.util.List;
 import java.util.Map;

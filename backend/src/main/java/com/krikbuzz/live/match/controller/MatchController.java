@@ -1,10 +1,15 @@
-package com.krikbuzz.live.match;
+package com.krikbuzz.live.match.controller;
 
-import com.krikbuzz.live.match.MatchDtos.BallDto;
-import com.krikbuzz.live.match.MatchDtos.BallsResponse;
-import com.krikbuzz.live.match.MatchDtos.MatchDto;
-import com.krikbuzz.live.match.MatchDtos.ScoreboardResponse;
+import com.krikbuzz.live.match.dto.MatchDtos.BallDto;
+import com.krikbuzz.live.match.dto.MatchDtos.BallsResponse;
+import com.krikbuzz.live.match.dto.MatchDtos.MatchDto;
+import com.krikbuzz.live.match.dto.MatchDtos.ScoreboardResponse;
 import java.util.List;
+import com.krikbuzz.live.match.entity.Ball;
+import com.krikbuzz.live.match.entity.Match;
+import com.krikbuzz.live.match.repository.MatchRepository;
+import com.krikbuzz.live.match.service.BallService;
+import com.krikbuzz.live.match.service.ScoreService;
 import java.util.Optional;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -14,6 +19,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+
+import com.krikbuzz.live.match.dto.MatchDtos;
 @RestController
 @RequestMapping("/api/matches")
 public class MatchController {

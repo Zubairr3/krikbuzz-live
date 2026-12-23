@@ -1,7 +1,7 @@
 package com.krikbuzz.live.simulator;
 
-import com.krikbuzz.live.match.Ball;
-import com.krikbuzz.live.match.ExtraType;
+import com.krikbuzz.live.match.entity.Ball;
+import com.krikbuzz.live.match.entity.ExtraType;
 import java.util.List;
 
 /**

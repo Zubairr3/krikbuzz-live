@@ -1,8 +1,8 @@
 package com.krikbuzz.live.realtime;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.krikbuzz.live.match.Ball;
-import com.krikbuzz.live.match.BallService;
+import com.krikbuzz.live.match.entity.Ball;
+import com.krikbuzz.live.match.service.BallService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;

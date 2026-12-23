@@ -1,10 +1,12 @@
-package com.krikbuzz.live.match;
+package com.krikbuzz.live.match.repository;
 
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 
+
+import com.krikbuzz.live.match.entity.Ball;
 public interface BallRepository extends JpaRepository<Ball, Long> {
 
     /** Every ball after the given seq, oldest first. Used for REST catch-up and WebSocket replay. */

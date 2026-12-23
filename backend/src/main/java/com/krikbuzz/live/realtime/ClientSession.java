@@ -1,9 +1,9 @@
 package com.krikbuzz.live.realtime;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.krikbuzz.live.match.Ball;
-import com.krikbuzz.live.match.BallService;
-import com.krikbuzz.live.match.MatchDtos.BallDto;
+import com.krikbuzz.live.match.entity.Ball;
+import com.krikbuzz.live.match.service.BallService;
+import com.krikbuzz.live.match.dto.MatchDtos.BallDto;
 import java.io.IOException;
 import java.util.List;
 import java.util.concurrent.ArrayBlockingQueue;
@@ -16,6 +16,8 @@ import org.springframework.web.socket.PingMessage;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 
+
+import com.krikbuzz.live.match.dto.MatchDtos;
 /**
  * One connected fan. It owns a bounded queue of live balls and one sender thread, and that thread is the
  * only code that ever writes to the socket.

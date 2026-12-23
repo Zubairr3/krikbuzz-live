@@ -1,4 +1,4 @@
-package com.krikbuzz.live.match;
+package com.krikbuzz.live.match.entity;
 
 /** How a delivery's extras were conceded. Wides and no-balls are not legal deliveries. */
 public enum ExtraType {

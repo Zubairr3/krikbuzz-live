@@ -15,9 +15,9 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.krikbuzz.live.match.Ball;
-import com.krikbuzz.live.match.BallService;
-import com.krikbuzz.live.match.ExtraType;
+import com.krikbuzz.live.match.entity.Ball;
+import com.krikbuzz.live.match.service.BallService;
+import com.krikbuzz.live.match.entity.ExtraType;
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;

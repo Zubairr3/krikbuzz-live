@@ -1,5 +1,7 @@
-package com.krikbuzz.live.match;
+package com.krikbuzz.live.match.dto;
 
+
+import com.krikbuzz.live.match.entity.ExtraType;
 /**
  * What happens on a delivery. The server adds seq, over and ball-in-over when it stores it.
  * {@code round} is which run-through of the match this is (1 for an ordinary match).

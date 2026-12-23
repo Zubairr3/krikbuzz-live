@@ -1,8 +1,8 @@
 package com.krikbuzz.live.realtime;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.krikbuzz.live.match.BallAppendedEvent;
-import com.krikbuzz.live.match.MatchDtos.BallDto;
+import com.krikbuzz.live.match.event.BallAppendedEvent;
+import com.krikbuzz.live.match.dto.MatchDtos.BallDto;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
@@ -11,6 +11,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
+
+import com.krikbuzz.live.match.dto.MatchDtos;
+import com.krikbuzz.live.match.service.BallService;
 /**
  * Fans every new ball out to every connected fan of that match.
  *

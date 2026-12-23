@@ -4,6 +4,9 @@ target/
 !.env.example
 *.log
 .idea/
+.maven-repository/
+.mvn-settings.xml
+
 .vscode/
 *.iml
 .DS_Store

@@ -4,6 +4,10 @@ import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.stereotype.Component;
 
+
+import com.krikbuzz.live.match.entity.Match;
+import com.krikbuzz.live.match.entity.MatchStatus;
+import com.krikbuzz.live.match.repository.MatchRepository;
 /** Makes sure the always-live "demo" match exists. The simulator (Day 2) drives it. */
 @Component
 public class DemoMatchSeeder implements ApplicationRunner {

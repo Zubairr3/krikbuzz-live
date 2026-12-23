@@ -1,9 +1,15 @@
-package com.krikbuzz.live.match;
+package com.krikbuzz.live.match.dto;
 
-import com.krikbuzz.live.match.ScoreService.InningsScore;
+import com.krikbuzz.live.match.service.ScoreService.InningsScore;
 import java.time.Instant;
 import java.util.List;
 
+
+import com.krikbuzz.live.match.entity.Ball;
+import com.krikbuzz.live.match.entity.ExtraType;
+import com.krikbuzz.live.match.entity.Match;
+import com.krikbuzz.live.match.entity.MatchStatus;
+import com.krikbuzz.live.match.service.ScoreService;
 public final class MatchDtos {
 
     private MatchDtos() {

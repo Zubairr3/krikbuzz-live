@@ -1,4 +1,4 @@
-package com.krikbuzz.live.match;
+package com.krikbuzz.live.match.service;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -8,6 +8,8 @@ import java.util.Map;
 import java.util.TreeMap;
 import org.springframework.stereotype.Component;
 
+
+import com.krikbuzz.live.match.entity.Ball;
 /** Derives the scoreboard from stored balls. Pure: no database access, so it is easy to test. */
 @Component
 public class ScoreService {

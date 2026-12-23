@@ -2,11 +2,15 @@ package com.krikbuzz.live.match;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.krikbuzz.live.match.ScoreService.InningsScore;
+import com.krikbuzz.live.match.service.ScoreService.InningsScore;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
+
+import com.krikbuzz.live.match.entity.Ball;
+import com.krikbuzz.live.match.entity.ExtraType;
+import com.krikbuzz.live.match.service.ScoreService;
 class ScoreServiceTest {
 
     private final ScoreService service = new ScoreService();
