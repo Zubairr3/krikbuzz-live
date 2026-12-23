@@ -1,7 +1,10 @@
 package com.krikbuzz.live.match;
 
+import com.krikbuzz.live.match.MatchDtos.BallDto;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 
 /**
@@ -12,14 +15,19 @@ import org.springframework.stereotype.Service;
  * "read the last seq" and "save the next one", and a transaction opened before the lock could commit
  * after it is released. This is correct for one server instance. With several instances the
  * unique (match_id, seq) constraint would reject a clash, and the writer would need to retry.
+ *
+ * <p>After the ball is stored, a {@link BallAppendedEvent} is published while the lock is still held.
+ * That guarantees listeners hear about balls in seq order, and always after the ball is committed.
  */
 @Service
 public class BallService {
 
     private final BallRepository balls;
+    private final ApplicationEventPublisher events;
 
-    public BallService(BallRepository balls) {
+    public BallService(BallRepository balls, ApplicationEventPublisher events) {
         this.balls = balls;
+        this.events = events;
     }
 
     public synchronized Ball append(String matchId, BallInput input) {
@@ -48,11 +56,18 @@ public class BallService {
         Ball ball = new Ball(matchId, input.round(), seq, input.innings(), over, ballInOver,
                 input.batter().trim(), input.bowler().trim(), input.runs(), input.extras(),
                 input.extraType(), input.wicket(), input.wicket() ? input.wicketType().trim() : null);
-        return balls.save(ball);
+        Ball saved = balls.save(ball);
+        events.publishEvent(new BallAppendedEvent(BallDto.from(saved)));
+        return saved;
     }
 
     public List<Ball> after(String matchId, long since) {
         return balls.findByMatchIdAndSeqGreaterThanOrderBySeqAsc(matchId, since);
+    }
+
+    /** At most {@code limit} balls after {@code since}, oldest first. Lets a replay run in bounded pages. */
+    public List<Ball> page(String matchId, long since, int limit) {
+        return balls.findByMatchIdAndSeqGreaterThanOrderBySeqAsc(matchId, since, Limit.of(limit));
     }
 
     public List<Ball> all(String matchId) {
