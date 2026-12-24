@@ -35,6 +35,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/health", "/api/auth/**").permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                        // A fan's own predictions are private, so this must come before the public GET rule.
+                        .requestMatchers(HttpMethod.GET, "/api/matches/*/predictions/mine").authenticated()
                         // Public read access: anyone can watch a match without an account.
                         .requestMatchers(HttpMethod.GET, "/api/matches/**").permitAll()
                         .requestMatchers("/ws/**").permitAll()

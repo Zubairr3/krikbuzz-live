@@ -85,6 +85,11 @@ public class BallService {
         return balls.findTopByMatchIdOrderBySeqDesc(matchId);
     }
 
+    /** Every delivery of one over, oldest first. Empty if that over was never bowled. */
+    public List<Ball> inOver(String matchId, int round, int innings, int over) {
+        return balls.findByMatchIdAndRoundNoAndInningsAndOverOrderBySeqAsc(matchId, round, innings, over);
+    }
+
     /** Every ball of one round, oldest first. Used for the scoreboard, which scores one round only. */
     public List<Ball> inRound(String matchId, int round) {
         return balls.findByMatchIdAndRoundNoOrderBySeqAsc(matchId, round);

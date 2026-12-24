@@ -14,7 +14,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.krikbuzz.live.match.entity.Ball;
 import com.krikbuzz.live.match.entity.Match;
-import com.krikbuzz.live.match.repository.MatchRepository;
+import com.krikbuzz.live.match.service.MatchService;
 import com.krikbuzz.live.match.service.BallService;
 /**
  * Admin-only. The role check lives in SecurityConfig (POST /api/matches/&#42;/simulate requires ADMIN),
@@ -32,19 +32,19 @@ public class SimulationController {
 
     static final int MAX_BALLS_PER_CALL = 120;
 
-    private final MatchRepository matches;
+    private final MatchService matchService;
     private final BallService ballService;
     private final MatchSimulator simulator;
 
-    public SimulationController(MatchRepository matches, BallService ballService, MatchSimulator simulator) {
-        this.matches = matches;
+    public SimulationController(MatchService matchService, BallService ballService, MatchSimulator simulator) {
+        this.matchService = matchService;
         this.ballService = ballService;
         this.simulator = simulator;
     }
 
     @PostMapping("/{id}/simulate")
     public Map<String, Object> simulate(@PathVariable String id, @RequestParam(defaultValue = "0") int balls) {
-        if (!matches.existsById(id)) {
+        if (!matchService.exists(id)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Match not found");
         }
         if (balls < 0 || balls > MAX_BALLS_PER_CALL) {
