@@ -1,5 +1,6 @@
-package com.krikbuzz.live.user;
+package com.krikbuzz.live.user.repository;
 
+import com.krikbuzz.live.user.entity.User;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 

@@ -1,7 +1,7 @@
 package com.krikbuzz.live.auth.dto;
 
-import com.krikbuzz.live.user.Role;
-import com.krikbuzz.live.user.User;
+import com.krikbuzz.live.user.entity.Role;
+import com.krikbuzz.live.user.entity.User;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;

@@ -1,8 +1,8 @@
 package com.krikbuzz.live.auth;
 
-import com.krikbuzz.live.user.Role;
-import com.krikbuzz.live.user.User;
-import com.krikbuzz.live.user.UserRepository;
+import com.krikbuzz.live.user.entity.Role;
+import com.krikbuzz.live.user.entity.User;
+import com.krikbuzz.live.user.repository.UserRepository;
 import java.util.Locale;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

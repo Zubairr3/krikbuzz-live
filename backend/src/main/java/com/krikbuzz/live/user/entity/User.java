@@ -1,4 +1,4 @@
-package com.krikbuzz.live.user;
+package com.krikbuzz.live.user.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

@@ -1,4 +1,4 @@
-package com.krikbuzz.live.user;
+package com.krikbuzz.live.user.entity;
 
 public enum Role {
     FAN,

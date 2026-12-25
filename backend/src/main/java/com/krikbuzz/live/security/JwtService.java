@@ -1,7 +1,7 @@
 package com.krikbuzz.live.security;
 
-import com.krikbuzz.live.user.Role;
-import com.krikbuzz.live.user.User;
+import com.krikbuzz.live.user.entity.Role;
+import com.krikbuzz.live.user.entity.User;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
