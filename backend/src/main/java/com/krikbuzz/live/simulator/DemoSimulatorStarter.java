@@ -24,5 +24,10 @@ public class DemoSimulatorStarter implements ApplicationRunner {
     @Override
     public void run(ApplicationArguments args) {
         simulator.start(DemoMatchSeeder.DEMO_ID);
+        simulator.start("india-pakistan");
+        simulator.start("india-australia");
+        simulator.start("india-england");
+        simulator.start("csk-mi");
+        simulator.start("rcb-kkr");
     }
 }

@@ -131,4 +131,30 @@ class AskApiTest {
         matches.save(new Match(id, "Empty", "A", "B", MatchStatus.LIVE, 5));
         ask(id, token(), "score?").andExpect(jsonPath("$.answer", is("No balls have been bowled yet in this match.")));
     }
+
+    @Test
+    void answersInningsTeamAndHonestBatterBowlerFallbacks() throws Exception {
+        String id = match();
+        String t = token();
+        ask(id, t, "What is the current innings?")
+                .andExpect(jsonPath("$.answer", is("The current innings is innings 1.")));
+        ask(id, t, "Which team is batting?")
+                .andExpect(jsonPath("$.answer", is("Innings 1, A are batting.")));
+        ask(id, t, "Who is batting?")
+                .andExpect(jsonPath("$.answer", containsString("cannot confirm who is currently batting")))
+                .andExpect(jsonPath("$.answer", containsString("Aarav Nair")));
+        ask(id, t, "Who is bowling?")
+                .andExpect(jsonPath("$.answer", containsString("cannot confirm the current bowler")))
+                .andExpect(jsonPath("$.answer", containsString("Zain Qureshi")));
+    }
+
+    @Test
+    void wicketAndOversAnswersComeOnlyFromRecordedBalls() throws Exception {
+        String id = match();
+        String t = token();
+        ask(id, t, "How many wickets?")
+                .andExpect(jsonPath("$.answer", is("Innings 1: 1 wicket down.")));
+        ask(id, t, "How many overs?")
+                .andExpect(jsonPath("$.answer", is("Innings 1: 0.3 overs bowled.")));
+    }
 }

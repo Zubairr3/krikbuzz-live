@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.Map;
@@ -44,5 +45,13 @@ class PushSubscriptionApiTest {
         String auth=token("push-"+UUID.randomUUID()+"@example.com");
         mvc.perform(post("/api/push/subscriptions").header("Authorization","Bearer "+auth).contentType(MediaType.APPLICATION_JSON).content(body(Map.of("endpoint","https://127.0.0.1/internal","p256dh","AQID","auth","BAUG"))))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test void vapidStatusIsExplicitlyUnconfiguredWithoutCredentials() throws Exception {
+        String auth=token("push-"+UUID.randomUUID()+"@example.com");
+        mvc.perform(get("/api/push/vapid").header("Authorization","Bearer "+auth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.configured").value(false))
+                .andExpect(jsonPath("$.publicKey").doesNotExist());
     }
 }

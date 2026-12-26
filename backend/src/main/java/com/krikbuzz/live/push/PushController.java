@@ -16,10 +16,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class PushController {
     public record SubscribeRequest(@NotBlank @Size(max=2048) String endpoint,
             @NotBlank @Size(max=256) String p256dh,@NotBlank @Size(max=128) String auth) { }
-    public record VapidResponse(String publicKey) { }
+    public record VapidResponse(String publicKey, boolean configured) { }
     private final PushSubscriptionService subscriptions; private final WicketPushService push;
     public PushController(PushSubscriptionService subscriptions,WicketPushService push){this.subscriptions=subscriptions;this.push=push;}
-    @GetMapping("/vapid") public VapidResponse vapid(){return new VapidResponse(push.publicKey());}
+    @GetMapping("/vapid") public VapidResponse vapid(){
+        return new VapidResponse(push.configured() ? push.publicKey() : null, push.configured());
+    }
     @PostMapping("/subscriptions") public void subscribe(@Valid @RequestBody SubscribeRequest request,@AuthenticationPrincipal AuthUser user){
         subscriptions.subscribe(user.id(),request.endpoint(),request.p256dh(),request.auth());
     }

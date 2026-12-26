@@ -46,13 +46,17 @@ public class InningsSummaryService {
         String boundaries = fours.entrySet().stream().map(e -> e.getKey()+" hit "+e.getValue()+" four(s)").findFirst().orElse("No fours recorded");
         String maximums = sixes.entrySet().stream().map(e -> e.getKey()+" hit "+e.getValue()+" six(es)").findFirst().orElse("No sixes recorded");
         List<String> highlights = List.of("Innings total: "+score.runs()+"/"+score.wickets()+" in "+score.overs()+" overs.", top+" runs off the bat.", boundaries+"; "+maximums+".");
-        if (complete && ai.isConfigured()) {
+        if (ai.isConfigured()) {
             String instruction = "Write three concise cricket highlight lines using only the supplied score facts. Preserve every number and name exactly; add no fact. Return 3 lines.";
             List<String> grounded = highlights;
-            var phrased = ai.complete(instruction, String.join("\n", grounded));
-            if (phrased.isPresent()) {
+            try {
+                var phrased = ai.complete(instruction, String.join("\n", grounded));
+                if (phrased.isPresent()) {
                 List<String> lines = phrased.get().lines().map(String::trim).filter(s -> !s.isBlank()).limit(3).toList();
                 if (lines.size() == 3 && lines.stream().allMatch(line -> grounded.stream().anyMatch(f -> line.toLowerCase().contains(f.toLowerCase())))) highlights = lines;
+                }
+            } catch (RuntimeException exception) {
+                // Deterministic score facts remain available when the provider is unavailable or times out.
             }
         }
         return new Summary(matchId, round, innings, score.runs(), score.wickets(), score.overs(), highlights, complete);
