@@ -33,6 +33,10 @@ public class AnswerComposer {
 
     /** @param balls the balls of the current round, oldest first */
     public AskResponse compose(Question q, List<Ball> balls) {
+        return compose(q, balls, null, null);
+    }
+
+    public AskResponse compose(Question q, List<Ball> balls, String teamA, String teamB) {
         String topic = q.topic().name();
         switch (q.topic()) {
             case FUTURE:
@@ -63,6 +67,21 @@ public class AnswerComposer {
             case OVERS:
                 return score.map(s -> ok(topic, "Innings " + innings + ": " + s.overs() + " overs bowled."))
                         .orElseGet(() -> notStarted(topic, innings));
+            case CURRENT_INNINGS:
+                return ok(topic, "The current innings is innings " + innings + ".");
+            case CURRENT_TEAM:
+                if (teamA == null || teamB == null) {
+                    return refuse(topic, CANT_FIND);
+                }
+                return ok(topic, "Innings " + innings + ", " + (innings == 1 ? teamA : teamB)
+                        + " are batting.");
+            case CURRENT_BATTERS:
+                return currentBatters(topic, innings, inInnings);
+            case CURRENT_BOWLER:
+                return inInnings.isEmpty() ? notStarted(topic, innings)
+                        : ok(topic, "Crease state is not stored, so I cannot confirm the current bowler. "
+                                + "The latest recorded bowler is "
+                                + inInnings.get(inInnings.size() - 1).getBowler() + ".");
             case RUN_RATE:
                 return score.map(s -> ok(topic, "Innings " + innings + " run rate is " + s.runRate()
                         + " runs per over.")).orElseGet(() -> notStarted(topic, innings));
@@ -90,6 +109,18 @@ public class AnswerComposer {
             default:
                 return refuse(topic, CANT_FIND);
         }
+    }
+
+    private AskResponse currentBatters(String topic, int innings, List<Ball> inInnings) {
+        if (inInnings.isEmpty()) return notStarted(topic, innings);
+        Map<String, Integer> appearances = new LinkedHashMap<>();
+        inInnings.forEach(b -> appearances.put(b.getBatter(), appearances.getOrDefault(b.getBatter(), 0) + 1));
+        if (appearances.isEmpty()) return refuse(topic, CANT_FIND);
+        List<String> latest = appearances.keySet().stream().toList();
+        List<String> latestTwo = latest.reversed().stream().limit(2).toList();
+        return ok(topic, "Crease state is not stored, so I cannot confirm who is currently batting. "
+                + "The latest recorded batter(s) for innings " + innings + " are "
+                + String.join(" and ", latestTwo.reversed()) + ".");
     }
 
     private AskResponse topBatter(String topic, int innings, List<Ball> inInnings) {

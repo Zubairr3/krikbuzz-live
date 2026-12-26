@@ -1,5 +1,6 @@
 import { api } from './api';
 import { getToken } from './session';
+import { pushPublicKey, pushStatusMessage } from './pushStatus.js';
 
 function decodeApplicationKey(value) {
   const base64 = value.replace(/-/g, '+').replace(/_/g, '/');
@@ -19,8 +20,9 @@ export async function enableWicketPush() {
   if (await Notification.requestPermission() !== 'granted') {
     throw new Error('Notification permission was not granted');
   }
-  const { publicKey } = await api('/api/push/vapid');
-  if (!publicKey) throw new Error('Push service is not configured on the server');
+  const status = await api('/api/push/vapid');
+  const publicKey = pushPublicKey(status);
+  if (!publicKey) throw new Error(pushStatusMessage(status));
   const registration = await navigator.serviceWorker.ready;
   const subscription = await registration.pushManager.getSubscription()
     || await registration.pushManager.subscribe({

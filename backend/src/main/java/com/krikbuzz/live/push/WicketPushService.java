@@ -30,6 +30,9 @@ public class WicketPushService {
         if (Security.getProvider(BouncyCastleProvider.PROVIDER_NAME)==null) Security.addProvider(new BouncyCastleProvider());
     }
     public String publicKey(){return publicKey;}
+    public boolean configured() {
+        return publicKey != null && !publicKey.isBlank() && privateKey != null && !privateKey.isBlank();
+    }
     @EventListener
     public void onBall(BallAppendedEvent event) {
         var b=event.ball(); if(!b.wicket() || publicKey.isBlank() || privateKey.isBlank()) return;

@@ -20,7 +20,7 @@ public class QuestionClassifier {
 
     public enum Topic {
         SCORE, WICKETS, OVERS, RUN_RATE, TOP_BATTER, PLAYER_RUNS, BOWLER_WICKETS, BOUNDARIES, EXTRAS,
-        LAST_BALL, LEADING,
+        LAST_BALL, LEADING, CURRENT_INNINGS, CURRENT_TEAM, CURRENT_BATTERS, CURRENT_BOWLER,
         /** Refusals: */
         FUTURE, UNKNOWN_PLAYER, UNSUPPORTED
     }
@@ -78,6 +78,19 @@ public class QuestionClassifier {
     }
 
     private static Optional<Topic> byKeyword(String q) {
+        if (has(q, "who is batting", "who are batting", "batters at the crease", "at the crease",
+                "current batters", "on strike")) {
+            return Optional.of(Topic.CURRENT_BATTERS);
+        }
+        if (has(q, "who is bowling", "current bowler", "bowling now", "bowler now")) {
+            return Optional.of(Topic.CURRENT_BOWLER);
+        }
+        if (has(q, "batting team", "which team is batting", "who is batting for")) {
+            return Optional.of(Topic.CURRENT_TEAM);
+        }
+        if (has(q, "current innings", "which innings", "innings now")) {
+            return Optional.of(Topic.CURRENT_INNINGS);
+        }
         if (has(q, "last ball", "latest ball", "previous ball", "last delivery", "what just happened")) {
             return Optional.of(Topic.LAST_BALL);
         }

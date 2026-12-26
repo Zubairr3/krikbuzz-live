@@ -5,6 +5,7 @@ import com.krikbuzz.live.ask.service.QuestionClassifier.Question;
 import com.krikbuzz.live.match.entity.Ball;
 import com.krikbuzz.live.match.service.BallService;
 import com.krikbuzz.live.match.service.MatchService;
+import com.krikbuzz.live.match.entity.Match;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
@@ -27,12 +28,12 @@ public class AskService {
     }
 
     public AskResponse ask(String matchId, String question) {
-        matches.require(matchId); // 404 for an unknown match
+        Match match = matches.require(matchId); // 404 for an unknown match
         Optional<Ball> last = balls.latest(matchId);
         List<Ball> round = last.map(b -> balls.inRound(matchId, b.getRoundNo())).orElse(List.of());
         List<String> batters = round.stream().map(Ball::getBatter).distinct().toList();
         List<String> bowlers = round.stream().map(Ball::getBowler).distinct().toList();
         Question q = classifier.classify(question, batters, bowlers);
-        return composer.compose(q, round);
+        return composer.compose(q, round, match.getTeamA(), match.getTeamB());
     }
 }
