@@ -6,7 +6,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.Map;
 import java.util.UUID;
@@ -28,7 +27,7 @@ class PushSubscriptionApiTest {
     }
     @Test void savesAndDeletesOnlyOwnedHttpsSubscription()throws Exception{
         String auth=token("push-"+UUID.randomUUID()+"@example.com");
-        var sub=Map.of("endpoint","https://push.example.test/sub/1","p256dh","AQID","auth","BAUG");
+        var sub=Map.of("endpoint","https://fcm.googleapis.com/fcm/send/test-subscription","p256dh","AQID","auth","BAUG");
         mvc.perform(get("/api/push/vapid").header("Authorization","Bearer "+auth)).andExpect(status().isOk());
         mvc.perform(post("/api/push/subscriptions").header("Authorization","Bearer "+auth).contentType(MediaType.APPLICATION_JSON).content(body(sub))).andExpect(status().isOk());
         assertThat(subscriptions.findByEndpoint((String)sub.get("endpoint"))).isPresent();
@@ -38,6 +37,12 @@ class PushSubscriptionApiTest {
     @Test void rejectsNonHttpsEndpoint()throws Exception{
         String auth=token("push-"+UUID.randomUUID()+"@example.com");
         mvc.perform(post("/api/push/subscriptions").header("Authorization","Bearer "+auth).contentType(MediaType.APPLICATION_JSON).content(body(Map.of("endpoint","http://bad.test","p256dh","AQID","auth","BAUG"))))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test void rejectsUntrustedHttpsEndpointToPreventServerSideRequestsToArbitraryHosts()throws Exception{
+        String auth=token("push-"+UUID.randomUUID()+"@example.com");
+        mvc.perform(post("/api/push/subscriptions").header("Authorization","Bearer "+auth).contentType(MediaType.APPLICATION_JSON).content(body(Map.of("endpoint","https://127.0.0.1/internal","p256dh","AQID","auth","BAUG"))))
                 .andExpect(status().isBadRequest());
     }
 }

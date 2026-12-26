@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react';
 import { api, websocketBase } from '../services/api';
 
 export function useMatchLive(matchId) {
-  const [snapshot, setSnapshot] = useState({ score: null, balls: [], chat: [], leaderboard: [], next: null });
+  const [snapshot, setSnapshot] = useState({ score: null, balls: [], chat: [], leaderboard: [], next: null, connected: false, chatConnected: false });
   const [error, setError] = useState('');
 
   useEffect(() => {
     let stopped = false;
+    setSnapshot({ score: null, balls: [], chat: [], leaderboard: [], next: null, connected: false, chatConnected: false });
+    setError('');
     let ballSocket;
     let eventSocket;
     let reconnectTimer;
@@ -14,6 +16,40 @@ export function useMatchLive(matchId) {
     let reconnectDelay = 500;
     let eventReconnectDelay = 500;
     let lastSeq = 0;
+    let lastChatId = 0;
+    let chatReplayCursor = 0;
+    let chatReplayPromise;
+    const knownChatIds = new Set();
+
+    function appendChat(messages) {
+      const fresh = messages.filter(message => !knownChatIds.has(message.id));
+      if (!fresh.length) return;
+      fresh.forEach(message => knownChatIds.add(message.id));
+      lastChatId = Math.max(lastChatId, ...fresh.map(message => Number(message.id) || 0));
+      setSnapshot(previous => {
+        return { ...previous, chat: [...previous.chat, ...fresh].sort((a, b) => a.id - b.id) };
+      });
+    }
+
+    async function replayChat() {
+      if (stopped) return;
+      if (chatReplayPromise) return chatReplayPromise;
+      const replay = (async () => {
+        try {
+          while (!stopped) {
+            const page = await api(`/api/matches/${matchId}/chat?since=${chatReplayCursor}&limit=200`);
+            const messages = page.messages || [];
+            appendChat(messages);
+            if (messages.length) chatReplayCursor = Math.max(chatReplayCursor,
+              ...messages.map(message => Number(message.id) || 0));
+            if (messages.length < 200) break;
+          }
+        } catch { /* Live events continue; a later reconnect retries stored chat replay. */ }
+      })();
+      chatReplayPromise = replay;
+      try { await replay; }
+      finally { if (chatReplayPromise === replay) chatReplayPromise = undefined; }
+    }
 
     async function connect() {
       try {
@@ -26,8 +62,11 @@ export function useMatchLive(matchId) {
         ]);
         if (stopped) return;
         lastSeq = ballPage.balls.at(-1)?.seq || 0;
+        lastChatId = Math.max(0, ...(chatPage.messages || []).map(message => Number(message.id) || 0));
+        chatReplayCursor = lastChatId;
+        (chatPage.messages || []).forEach(message => knownChatIds.add(message.id));
         setSnapshot({ score, balls: ballPage.balls, chat: chatPage.messages || [],
-          leaderboard: leaderboard.leaderboard || [], next });
+          leaderboard: leaderboard.leaderboard || [], next, connected: false, chatConnected: false });
         setError('');
       } catch (e) {
         if (!stopped) setError(e.message);
@@ -55,7 +94,10 @@ export function useMatchLive(matchId) {
       if (stopped) return;
       const base = websocketBase();
       ballSocket = new WebSocket(`${base}/ws?matchId=${matchId}&since=${lastSeq}`);
-      ballSocket.onopen = () => { reconnectDelay = 500; };
+      ballSocket.onopen = () => {
+        reconnectDelay = 500;
+        setSnapshot(previous => ({ ...previous, connected: true }));
+      };
       ballSocket.onmessage = event => {
         try {
           const ball = JSON.parse(event.data);
@@ -78,24 +120,32 @@ export function useMatchLive(matchId) {
           }))).catch(() => {});
         } catch { /* Ignore malformed socket frames; replay recovers stored deliveries. */ }
       };
-      ballSocket.onclose = scheduleReconnect;
+      ballSocket.onclose = () => {
+        setSnapshot(previous => ({ ...previous, connected: false }));
+        scheduleReconnect();
+      };
     }
 
     function openEventSocket() {
       if (stopped) return;
       const base = websocketBase();
       eventSocket = new WebSocket(`${base}/ws/events?matchId=${matchId}`);
-      eventSocket.onopen = () => { eventReconnectDelay = 500; };
+      eventSocket.onopen = () => {
+        if (stopped) return;
+        eventReconnectDelay = 500;
+        setSnapshot(previous => ({ ...previous, chatConnected: true }));
+        replayChat();
+      };
       eventSocket.onmessage = event => {
         try {
           const message = JSON.parse(event.data);
-          if (message.type === 'chat') setSnapshot(previous => ({
-            ...previous, chat: [...previous.chat, message.data],
-          }));
+          if (message.type === 'chat' && message.data) appendChat([message.data]);
         } catch { /* Ignore malformed event frames. */ }
       };
       eventSocket.onclose = () => {
-        if (stopped || eventReconnectTimer) return;
+        if (stopped) return;
+        setSnapshot(previous => ({ ...previous, chatConnected: false }));
+        if (eventReconnectTimer) return;
         eventReconnectTimer = window.setTimeout(() => {
           eventReconnectTimer = undefined;
           openEventSocket();

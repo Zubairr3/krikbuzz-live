@@ -1,10 +1,10 @@
 import { api } from '../../services/api';
 import { useEffect, useState } from 'react';
 
-export function Scoreboard({ match, score, balls, onPush }) {
+export function Scoreboard({ match, matchId, connected, score, balls, onPush }) {
   const current = score?.innings?.at(-1);
   return <section className="scorecard">
-    <div className="scoretop"><span><b className="pulse"/> LIVE SCORE</span><span>{score?.status || 'Loading match'} · INNINGS {score?.round || 1}</span></div>
+    <div className="scoretop"><span><b className="pulse"/> SCOREBOARD</span><span>{matchId === 'demo' && <b className="demo-tag">SIMULATED MATCH</b>} {score?.status || 'Loading match'} · INNINGS {score?.round || 1}</span></div>
     <div className="scoremain">
       <div className="teams">
         <div><strong>{match?.teamA || 'HOME'}</strong><small>BATTERS AT THE CREASE</small></div>
@@ -18,7 +18,7 @@ export function Scoreboard({ match, score, balls, onPush }) {
       </div>
     </div>
     <div className="scorebottom"><span>DELIVERY <b>#{score?.lastSeq || 0}</b></span>
-      <span>LIVE FEED <b>CONNECTED</b></span><button onClick={onPush}>♧ WICKET ALERTS</button></div>
+      <span>LIVE FEED <b>{connected ? 'CONNECTED' : 'RECONNECTING'}</b></span><button onClick={onPush}>♧ WICKET ALERTS</button></div>
   </section>;
 }
 

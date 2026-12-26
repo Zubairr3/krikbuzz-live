@@ -1,8 +1,6 @@
-const API_BASE = import.meta.env.VITE_API_URL || '';
+import { getToken } from './session';
 
-export function getToken() {
-  return localStorage.getItem('kb-token');
-}
+const API_BASE = import.meta.env.VITE_API_URL || '';
 
 export async function api(path, options = {}) {
   const token = getToken();
@@ -13,10 +11,17 @@ export async function api(path, options = {}) {
   };
   const response = await fetch(`${API_BASE}${path}`, { ...options, headers });
   if (!response.ok) {
+    if (response.status === 401 && typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('kb:unauthorized'));
+    }
     let message = `Request failed (${response.status})`;
     try {
       const data = await response.json();
       message = data.message || data.error || message;
+      if (data.fields && typeof data.fields === 'object') {
+        const details = Object.entries(data.fields).map(([field, detail]) => `${field}: ${detail}`).join('. ');
+        if (details) message = `${message}. ${details}`;
+      }
     } catch { /* Keep the status message when the server has no JSON body. */ }
     throw new Error(message);
   }

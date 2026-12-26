@@ -1,4 +1,5 @@
-import { api, getToken } from './api';
+import { api } from './api';
+import { getToken } from './session';
 
 function decodeApplicationKey(value) {
   const base64 = value.replace(/-/g, '+').replace(/_/g, '/');

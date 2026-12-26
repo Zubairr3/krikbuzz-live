@@ -37,11 +37,21 @@ public class PushSubscriptionService {
     private void validateEndpoint(String value) {
         try {
             URI endpoint = URI.create(value);
-            if (!"https".equalsIgnoreCase(endpoint.getScheme()) || endpoint.getHost() == null) {
-                throw new IllegalArgumentException("Invalid push endpoint");
+            String host = endpoint.getHost() == null ? "" : endpoint.getHost().toLowerCase(java.util.Locale.ROOT);
+            boolean trustedPushHost = host.equals("fcm.googleapis.com")
+                    || host.equals("updates.push.services.mozilla.com")
+                    || host.equals("web.push.apple.com")
+                    || host.endsWith(".push.apple.com")
+                    || host.equals("notify.windows.com")
+                    || host.endsWith(".notify.windows.com");
+            boolean standardPort = endpoint.getPort() == -1 || endpoint.getPort() == 443;
+            if (!"https".equalsIgnoreCase(endpoint.getScheme()) || endpoint.getHost() == null
+                    || endpoint.getUserInfo() != null || !standardPort || !trustedPushHost) {
+                throw new IllegalArgumentException("Untrusted push endpoint");
             }
         } catch (RuntimeException exception) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Push endpoint must be an HTTPS URL");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Push endpoint must use HTTPS on a supported browser push service");
         }
     }
 }

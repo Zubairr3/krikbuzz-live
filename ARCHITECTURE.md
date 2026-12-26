@@ -52,7 +52,7 @@ The simulator plans a delivery and calls the match ball service. The service rea
 
 The browser loads the ball page and remembers its highest `seq`, then opens `/ws?matchId=<id>&since=<seq>`. The server registers the connection before reading replay rows. Live events arriving during replay are queued, then emitted after the replay, preventing a gap between history and live delivery. On a browser socket close, `useMatchLive` reconnects with the latest sequence; the server replays what was missed. Redis is optional: a publishing node tags its event with a node id, and other nodes relay it locally while ignoring their own publish to avoid duplicates. Redis is for live fanout; the database remains the replay source.
 
-The second socket, `/ws/events?matchId=<id>`, carries typed chat/commentary events. It is separate from the sequenced ball contract.
+The second socket, `/ws/events?matchId=<id>`, carries typed chat/commentary events. It is separate from the sequenced ball contract. On connection and reconnect, the client fetches chat rows newer than its last message id and merges them with socket events to avoid a chat gap or duplicate rows.
 
 ### Predictions and chat
 
@@ -64,14 +64,16 @@ Commentary is initiated after ball persistence and cannot delay the stored ball.
 
 ### Push notifications
 
-After sign-in, the browser requests notification permission, reads the public VAPID key, creates a browser subscription, then posts it to `/api/push/subscriptions`. The controller delegates to `PushSubscriptionService`, which validates HTTPS and associates the endpoint with the authenticated user. A wicket event starts push delivery independently of ball storage. Provider failures are logged by match and subscription id without logging the endpoint or credentials, so they cannot undo or block the ball. Redis publish failures are warning-logged at most once every 30 seconds per node; malformed Redis messages are debug-logged. A user can delete their own subscription; another user's subscription is not deleted.
+After sign-in, the browser requests notification permission, reads the public VAPID key, creates a browser subscription, then posts it to `/api/push/subscriptions`. The controller delegates to `PushSubscriptionService`, which accepts HTTPS endpoints only from the standard Google, Mozilla, Apple, and Windows browser push services, then associates the endpoint with the authenticated user. This keeps the sender from posting to arbitrary hosts. A wicket event starts push delivery independently of ball storage. Provider failures are logged by match and subscription id without logging the endpoint or credentials, so they cannot undo or block the ball. Redis publish failures are warning-logged at most once every 30 seconds per node; malformed Redis messages are debug-logged. A user can delete their own subscription; another user's subscription is not deleted.
 
 ## Frontend structure
 
 ```text
 frontend/src/
   main.jsx                         page composition and top-level navigation
-  services/api.js                  fetch, bearer token, WebSocket base URL
+  services/api.js                  fetch, bearer token, validation errors, WebSocket base URL
+  services/session.js              token/user persistence, expiry and logout
+  services/session.test.js         session lifecycle tests using Node's test runner
   services/push.js                 browser push subscription setup
   hooks/useMatchLive.js            initial snapshot, ball/event sockets, reconnect
   features/auth/AuthForm.jsx       login and signup interaction
@@ -82,13 +84,13 @@ frontend/src/
   style.css                        existing responsive visual system
 ```
 
-`main.jsx` selects the match and active panel. Feature components own their local form state and call the shared API helper. `useMatchLive` owns the snapshot and WebSocket lifetime, and returns updates to chat and leaderboard state. The API helper adds the saved bearer token consistently and provides readable HTTP errors. The service worker handles the offline shell and displays background push events.
+`main.jsx` selects the match and active panel and owns the authenticated session/account menu. Feature components own their local form state and call the shared API helper. `useMatchLive` owns the snapshot and WebSocket lifetime, reconnects both sockets, replays missed balls and chat, and returns updates to chat and leaderboard state. The API helper adds the saved bearer token consistently and provides readable HTTP/validation errors. The service worker handles the offline shell and displays background push events.
 
 ## Data and operations
 
 JPA entities include user, match, ball, prediction, chat message, and push subscription. Local H2 is for development; use persistent PostgreSQL for deployment. `ddl-auto=update` is configured, so a production schema migration process should be introduced before making incompatible schema changes. Redis, Gemini, and Web Push are optional integrations configured by environment variables. Never put private values in frontend variables or Git.
 
-Run locally with Java 21, Maven, and Node 20+: set `JWT_SECRET`, run `mvn spring-boot:run` in `backend`, then `npm install` and `npm run dev` in `frontend`. Run backend checks with `mvn test` and the browser bundle check with `npm run build`. The root `DockerFile` builds the frontend and packages it with the backend for Render's Docker web service.
+Run locally with Java 21, Maven, and Node 20+: set `JWT_SECRET`, run `mvn spring-boot:run` in `backend`, then `npm install` and `npm run dev` in `frontend`. Run backend checks with `mvn test`, frontend session checks with `npm test`, and the production bundle check with `npm run build`. The root `DockerFile` builds the frontend and packages it with the backend for Render's Docker web service.
 
 ## Scale limits and verification boundaries
 

@@ -1,24 +1,65 @@
 import { useState } from 'react';
 import { api } from '../../services/api';
 
-export function AuthForm({ onClose, onNotice }) {
+export function AuthForm({ onClose, onAuthenticated, onNotice }) {
+  const [mode, setMode] = useState('login');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  async function submit(mode) {
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function submit(event) {
+    event.preventDefault();
+    if (busy) return;
+    setError('');
+    setBusy(true);
     try {
-      const result = await api(`/api/auth/${mode}`, { method: 'POST',
-        body: JSON.stringify(mode === 'signup' ? { email, password, name } : { email, password }) });
-      localStorage.setItem('kb-token', result.token);
-      onNotice(`Signed in as ${result.user.name}`);
+      const normalizedEmail = email.trim();
+      const result = await api(`/api/auth/${mode}`, {
+        method: 'POST',
+        body: JSON.stringify(mode === 'signup'
+          ? { email: normalizedEmail, password, name: name.trim() }
+          : { email: normalizedEmail, password }),
+      });
+      onAuthenticated(result);
+      onNotice(mode === 'signup' ? `Account created. Welcome, ${result.user.name}.` : `Welcome back, ${result.user.name}.`);
       onClose();
-    } catch (e) { onNotice(e.message); }
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      setBusy(false);
+    }
   }
-  return <section className="auth card"><div className="section-head"><h2>Welcome to the stands</h2><button onClick={onClose} aria-label="Close sign in">×</button></div>
-    <div className="authgrid"><input placeholder="Your name (signup)" value={name} onChange={e => setName(e.target.value)}/>
-      <input placeholder="Email" type="email" value={email} onChange={e => setEmail(e.target.value)}/>
-      <input placeholder="Password · 8+ characters" type="password" value={password} onChange={e => setPassword(e.target.value)}/></div>
-    <button className="green" onClick={() => submit('login')}>Log in</button>
-    <button className="plain" onClick={() => submit('signup')}>Create fan account</button>
+
+  return <section className="auth card" aria-labelledby="auth-title">
+    <div className="section-head">
+      <h2 id="auth-title">Welcome to the stands</h2>
+      <button type="button" onClick={onClose} aria-label="Close sign in">×</button>
+    </div>
+    <div className="auth-tabs" role="tablist" aria-label="Account access">
+      <button type="button" role="tab" aria-selected={mode === 'login'} className={mode === 'login' ? 'active' : ''}
+        onClick={() => { setMode('login'); setError(''); }}>Log in</button>
+      <button type="button" role="tab" aria-selected={mode === 'signup'} className={mode === 'signup' ? 'active' : ''}
+        onClick={() => { setMode('signup'); setError(''); }}>Create account</button>
+    </div>
+    <form onSubmit={submit}>
+      <div className="authgrid">
+        {mode === 'signup' && <label className="auth-field">Name
+          <input autoComplete="name" required maxLength="60" value={name} onChange={event => setName(event.target.value)} />
+        </label>}
+        <label className="auth-field">Email
+          <input autoComplete="email" required maxLength="254" placeholder="you@example.com" type="email" value={email} onChange={event => setEmail(event.target.value)} />
+        </label>
+        <label className="auth-field">Password
+          <input autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} required
+            minLength={mode === 'signup' ? 8 : 1} maxLength="72"
+            placeholder={mode === 'signup' ? 'At least 8 characters' : 'Your password'} type="password"
+            value={password} onChange={event => setPassword(event.target.value)} />
+        </label>
+      </div>
+      {error && <p className="auth-error" role="alert">{error}</p>}
+      <button className="green" type="submit" disabled={busy}>{busy ? 'Please wait…' : mode === 'signup' ? 'Create fan account' : 'Log in'}</button>
+    </form>
   </section>;
 }
