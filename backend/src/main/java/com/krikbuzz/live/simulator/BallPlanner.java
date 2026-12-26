@@ -40,6 +40,10 @@ public final class BallPlanner {
      * @param maxOvers     overs per innings
      */
     public BallInput next(List<Ball> currentRound, int maxOvers) {
+        return next("demo", currentRound, maxOvers);
+    }
+
+    public BallInput next(String matchId, List<Ball> currentRound, int maxOvers) {
         int round = 1;
         int innings = 1;
         InningsState state = InningsState.fresh();
@@ -60,7 +64,7 @@ public final class BallPlanner {
                 state = InningsState.fresh();
             }
         }
-        return delivery(round, innings, state);
+        return delivery(matchId, round, innings, state, currentRound);
     }
 
     /** True when no more deliveries can be bowled in this innings. */
@@ -70,10 +74,17 @@ public final class BallPlanner {
                 || (innings == 2 && state.runs() > firstInningsRuns); // chased the target down
     }
 
-    private BallInput delivery(int round, int innings, InningsState state) {
-        List<String> batting = innings == 1 ? TEAM_A : TEAM_B;
-        List<String> bowling = innings == 1 ? TEAM_B : TEAM_A;
-        String batter = batting.get(state.strikerIdx());
+    private BallInput delivery(String matchId, int round, int innings, InningsState state, List<Ball> roundBalls) {
+        String teamA = matchId.equals("demo") ? "Blue Falcons" : teamForMatch(matchId, 1);
+        String teamB = matchId.equals("demo") ? "Green Lions" : teamForMatch(matchId, 2);
+        List<String> batting = TeamRoster.forTeam(matchId, innings == 1 ? teamA : teamB, innings);
+        List<String> bowling = TeamRoster.forTeam(matchId, innings == 1 ? teamB : teamA, innings);
+        if (batting.isEmpty() || bowling.isEmpty()) {
+            batting = innings == 1 ? TEAM_A : TEAM_B;
+            bowling = innings == 1 ? TEAM_B : TEAM_A;
+        }
+        int striker = Math.min(state.strikerIdx(), batting.size() - 1);
+        String batter = batting.get(striker);
         int over = state.legalBalls() / 6;
         String bowler = bowling.get(bowling.size() - BOWLERS_USED + (over % BOWLERS_USED));
 
@@ -95,6 +106,17 @@ public final class BallPlanner {
             return new BallInput(innings, batter, bowler, 0, 0, ExtraType.NONE, true, how, round);
         }
         return new BallInput(innings, batter, bowler, runsOffBat(), 0, ExtraType.NONE, false, null, round);
+    }
+
+    private static String teamForMatch(String matchId, int side) {
+        return switch (matchId) {
+            case "india-pakistan" -> side == 1 ? "India" : "Pakistan";
+            case "india-australia" -> side == 1 ? "India" : "Australia";
+            case "india-england" -> side == 1 ? "India" : "England";
+            case "csk-mi" -> side == 1 ? "Chennai Super Kings" : "Mumbai Indians";
+            case "rcb-kkr" -> side == 1 ? "Royal Challengers Bengaluru" : "Kolkata Knight Riders";
+            default -> side == 1 ? "demo-a" : "demo-b";
+        };
     }
 
     private int runsOffBat() {

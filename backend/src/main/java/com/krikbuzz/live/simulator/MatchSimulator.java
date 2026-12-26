@@ -97,7 +97,7 @@ public class MatchSimulator {
         int round = last.map(Ball::getRoundNo).orElse(1);
         List<Ball> currentRound = last.isPresent() ? ballService.inRound(matchId, round) : List.of();
 
-        BallInput input = planner.next(currentRound, match.getMaxOvers());
+        BallInput input = planner.next(matchId, currentRound, match.getMaxOvers());
         Ball ball = ballService.append(matchId, input);
 
         if (input.round() > round) {

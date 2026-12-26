@@ -35,7 +35,11 @@ record InningsState(int runs, int wickets, int legalBalls, int strikerIdx, int n
             }
             if (b.isWicket()) {
                 wickets++;
-                striker = next++; // the new batter takes the dismissed batter's end
+                if (next < 11) {
+                    striker = next++;
+                } else {
+                    striker = nonStriker;
+                }
             } else if (ran % 2 == 1) {
                 int t = striker;
                 striker = nonStriker;
