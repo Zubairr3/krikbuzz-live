@@ -1,0 +1,131 @@
+KRIKBUZZ LIVE — SIMPLE PROJECT AND DEPLOYMENT GUIDE
+===================================================
+
+WHAT THIS PROJECT IS
+--------------------
+Krikbuzz Live is a cricket match website. The Spring Boot backend runs a demo match, saves every delivery, calculates the score, and sends updates to browsers. The React frontend displays the score and lets fans sign in, predict, chat, ask match questions, and enable wicket alerts.
+
+Think of it as three parts:
+1. Frontend: the page you open in a browser (React and Vite).
+2. Backend: the Java program that owns the rules, API, simulator, database access, and WebSockets.
+3. Database: H2 for local practice; PostgreSQL for data that should persist after deployment/restarts.
+
+WHAT IS ALREADY IN THE REPOSITORY
+---------------------------------
+- Signup/login, JWT sessions, fan/admin roles, and BCrypt password hashes.
+- A seeded match with id `demo`; the simulator appends a ball about every 2 seconds.
+- Saved deliveries with increasing sequence numbers, scorecard/overs/run rate, and ball history.
+- Ball WebSocket at `/ws`; the browser loads old balls first and reconnects with its latest sequence so the server can replay missed balls.
+- Optional Redis Pub/Sub for ball fanout across instances.
+- Predictions, server-side locking/scoring, leaderboard, chat, and rate limiting. Chat moderation runs deterministic rules first and optionally asks Gemini for an exact ALLOW/BLOCK decision when the key and shared AI call budget are available; it falls back to rules when AI is unavailable.
+- Ask the Match based on stored match facts, optional server-side Gemini commentary, and three scorecard-derived innings highlights.
+- Responsive React UI, offline PWA shell, voice question input when the browser supports it, and optional background wicket push.
+
+KEY FILES
+---------
+`frontend/src/main.jsx` composes the page and panels.
+`frontend/src/services/api.js` sends API requests and bearer tokens.
+`frontend/src/hooks/useMatchLive.js` loads the match snapshot and manages the ball/event WebSockets and reconnect.
+`frontend/src/features/` contains auth, match, predictions, chat, and Ask UI.
+`frontend/public/sw.js` handles the offline shell and displays background push.
+`backend/src/main/java/com/krikbuzz/live/` contains the Java features.
+`backend/src/main/resources/application.properties` maps environment variables to Spring settings.
+`DockerFile` builds the frontend and backend into one deployable application.
+`README.md` is the short setup overview; `ARCHITECTURE.md` explains code responsibilities and data flow.
+
+LOCAL SETUP ON WINDOWS
+----------------------
+Install Java 21, Maven, and Node.js 20 or newer. Open two PowerShell terminals in the project folder.
+
+Terminal 1 — backend:
+  cd backend
+  $env:JWT_SECRET = 'replace-this-with-a-private-random-value-at-least-32-characters'
+  mvn spring-boot:run
+
+Terminal 2 — frontend:
+  cd frontend
+  npm install
+  npm run dev
+
+Open the local address printed by Vite, normally http://localhost:5173. Vite forwards `/api` and `/ws` to the Java server on port 8080. Local database data uses H2 and is temporary. Stop either process with Ctrl+C. `.env.example` documents names, but Spring does not automatically read a `.env` file; use environment variables or your IDE's Run Configuration.
+
+LOCAL CHECKS
+------------
+From the project folder:
+  cd backend
+  mvn test
+
+In a separate terminal:
+  cd frontend
+  npm run build
+
+The health URL is `http://localhost:8080/api/health`; expected JSON is `{"status":"ok"}`. The website can be opened without an account to view the public match. Signup/login is needed for prediction, chat, and push subscription. Admin simulation requires an admin account configured before startup; the regular demo simulator runs automatically.
+
+HOW TO TRY THE FEATURES
+-----------------------
+1. Open the site and watch the score and ball feed. They should advance about every 2 seconds.
+2. Reload while the match is live. The page should load saved balls and resume live updates.
+3. Create a fan account from Sign in. Use an email/password you can remember for local testing.
+4. Open Predictions and submit a bucket before the next over begins. The server rejects a late or duplicate prediction. The leaderboard shows points after an over is scored.
+5. Open Fan zone and send a message. Try sending more than five in ten seconds to see rate limiting. Abuse moderation may return HTTP 422.
+6. Ask a score question such as “What is the score?” and ask an unsupported question; supported answers use stored facts and unsupported ones should refuse.
+7. Open the innings recap. It shows three highlights derived from the scorecard.
+8. Wicket alerts: use a supported browser on HTTPS in production, sign in, tap Wicket alerts, and allow notifications. Actual delivery needs VAPID keys and a wicket event.
+9. Offline PWA: open the site once, then briefly disconnect the network and reload. The cached shell should load; live data and writes need a connection.
+10. Voice Ask uses browser speech recognition and is only available in browsers that implement it.
+
+WHICH KEYS/VALUES YOU NEED
+-------------------------
+Required for a deployed app:
+- `JWT_SECRET`: private random string, 32+ characters. Generate a cryptographic value in PowerShell with `[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(48))`. Do not paste it in chat or source code.
+- PostgreSQL connection values: `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, and `SPRING_DATASOURCE_PASSWORD`. Get these from the database provider. The URL must be JDBC form, for example `jdbc:postgresql://HOST:5432/DBNAME?sslmode=require`, not `postgres://...`.
+
+Optional:
+- `GEMINI_API_KEY`: Google AI Studio key. Put it only in Render's backend service environment. It is not required; commentary and chat moderation fall back to deterministic rules without it. When configured, fan chat text is sent to Gemini for moderation. Never use a `VITE_` variable for this key.
+- `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`: needed for background wicket push. Generate a fresh pair privately with `npx --yes web-push generate-vapid-keys`. Put both values only in Render Environment; private key is secret. Subject is a contact such as `mailto:you@example.com`.
+- `ADMIN_EMAIL` and `ADMIN_PASSWORD`: optional server-seeded admin user. Set a strong password in Render if you need the admin-only simulate endpoint. Keep it private.
+- `REDIS_ENABLED=true` and `REDIS_URL`: only if you provision Redis and deliberately run multiple instances. For one free web instance, leave Redis disabled.
+- `SIMULATOR_INTERVAL_MS`: optional; defaults to 2000.
+- `CORS_ORIGINS`: only needed for a separate frontend origin. Same-origin Render normally needs no change.
+- `VITE_API_URL`: only needed if you deploy the frontend separately. Do not put server secrets in frontend variables.
+
+PUSH TO GITHUB WITHOUT LEAKING SECRETS
+--------------------------------------
+First make sure local `.env` files have real keys and stay untracked. `.gitignore` excludes `.env`, `node_modules`, Maven `target`, and logs; `.env.example` is intentionally safe to publish and must contain placeholders only.
+
+Review before your own commit:
+  git status --short
+  git diff --check
+  git diff
+
+If you choose to publish these changes, stage only the intended files, inspect `git diff --cached`, then make your own commit and push. Do not stage a real `.env`, database password, JWT, Gemini key, or VAPID private key. This assistant did not commit or push anything.
+
+RENDER DEPLOY, STEP BY STEP
+--------------------------
+1. Push the repository to GitHub. In Render choose New > PostgreSQL. Pick a region and note its internal host, database, user, and password. Keep the web service in the same region.
+2. In Render choose New > Web Service and connect the GitHub repository.
+3. Choose Docker runtime and set the Dockerfile path to `./DockerFile` (capital F and no extension after “File”). The Docker image builds the frontend and serves it from Spring Boot.
+4. Add environment variables in the web service's Environment page: `JWT_SECRET`, `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`.
+5. Add optional `GEMINI_API_KEY`, admin variables, and the VAPID trio only if you want those features. Keep private values in Render only.
+6. Save and deploy. Watch Render's build and runtime logs. Do not put credentials in the Dockerfile or GitHub.
+7. Open `https://YOUR-SERVICE.onrender.com/api/health`; expect `{"status":"ok"}`. Open the root URL and run the feature checks above.
+
+FREE HOSTING NOTE
+-----------------
+Free hosting/database plans can sleep, have quotas, change limits, or expire. A sleeping instance may be slow on its first request. There is no code setting that can guarantee uninterrupted 20–30 day uptime on a free plan. Before relying on the URL through a date, check Render's current free plan rules, database expiry/retention, and service availability. Use a persistent database rather than H2 for a deployment where data must survive restarts.
+
+WHAT TO CHECK IF SOMETHING FAILS
+--------------------------------
+- Site fails to load: inspect Render deploy logs and confirm Dockerfile path is `./DockerFile`.
+- `/api/health` fails: inspect runtime logs, confirm `JWT_SECRET` exists and is 32+ characters, and check database env values.
+- Score never advances: check backend logs and `SIMULATOR_DEMO_ENABLED` (should be true or unset).
+- Login returns an error: inspect backend logs and confirm API is reachable; local signup is available from the UI.
+- Gemini commentary absent: check `GEMINI_API_KEY`, quota, and server logs; fallback commentary is expected without Gemini.
+- Push doesn't arrive: confirm HTTPS, browser permission, all matching VAPID values, successful registration while signed in, and a wicket event. A normal ball does not send a wicket alert.
+- Redis doesn't fan out: confirm Redis is provisioned, `REDIS_ENABLED=true`, and `REDIS_URL` is valid on every instance. Single-instance tests don't prove multi-instance delivery.
+
+AI WALKTHROUGH PREPARATION
+-------------------------
+Be prepared to point to the actual code and explain it in your own words. The key reconnect answer is: the browser remembers the last ball sequence, requests persisted balls after that sequence, and the server registers the socket before replay so live balls are queued during catch-up. The AI guardrail answer is: score answers are composed from stored application data, not a free-form model estimate; commentary only receives a ball's facts and has a deterministic fallback. At much higher fan counts, likely pressure points include per-instance socket memory and bandwidth, replay query load, database writes, and lack of simulator leadership across replicas. Redis distributes live events but doesn't solve every scaling problem.
+
+AI usage must be disclosed honestly. Read the code, run the checks, and explain your own changes before submitting; no one can guarantee an evaluation score or qualification.

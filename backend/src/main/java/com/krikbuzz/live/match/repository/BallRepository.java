@@ -4,6 +4,10 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 
 
 import com.krikbuzz.live.match.entity.Ball;
@@ -29,4 +33,16 @@ public interface BallRepository extends JpaRepository<Ball, Long> {
 
     /** Every ball of one round, oldest first. */
     List<Ball> findByMatchIdAndRoundNoOrderBySeqAsc(String matchId, int roundNo);
+
+    /** One ball by its match and seq. */
+    Optional<Ball> findByMatchIdAndSeq(String matchId, long seq);
+
+    /**
+     * Stores commentary only if the ball has none yet. Returns 1 if this call stored it, 0 if another
+     * writer got there first, so a line is saved (and broadcast) exactly once.
+     */
+    @Modifying
+    @Transactional
+    @Query("update Ball b set b.commentary = :text where b.matchId = :matchId and b.seq = :seq and b.commentary is null")
+    int setCommentaryIfAbsent(@Param("matchId") String matchId, @Param("seq") long seq, @Param("text") String text);
 }

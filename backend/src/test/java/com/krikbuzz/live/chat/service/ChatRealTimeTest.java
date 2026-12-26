@@ -291,8 +291,8 @@ class ChatRealtimeTest {
         Thread.sleep(300);
         assertThat(balls.frames).isNotEmpty();
         assertThat(balls.frames).allSatisfy(f -> assertThat(f.get("type").asText()).isEqualTo("ball"));
-        assertThat(events.frames).hasSize(1);
-        assertThat(events.frames.get(0).get("type").asText()).isEqualTo("chat");
+        assertThat(events.frames).extracting(f -> f.get("type").asText())
+                .contains("chat").doesNotContain("ball");
     }
 
     @Test

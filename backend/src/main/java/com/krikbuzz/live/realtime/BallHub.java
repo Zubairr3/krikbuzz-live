@@ -61,8 +61,12 @@ public class BallHub {
      */
     @EventListener
     public void onBallAppended(BallAppendedEvent event) {
+        broadcast(event.ball());
+    }
+
+    /** Deliver a ball received from Redis to this node's clients. */
+    public void broadcast(BallDto ball) {
         try {
-            BallDto ball = event.ball();
             Set<ClientSession> sessions = byMatch.get(ball.matchId());
             if (sessions == null || sessions.isEmpty()) {
                 return;

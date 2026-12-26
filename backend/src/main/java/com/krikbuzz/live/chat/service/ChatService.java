@@ -40,7 +40,7 @@ public class ChatService {
     private final MatchService matches;
     private final ChatMessageRepository repository;
     private final ChatRateLimiter rateLimiter;
-    private final ModerationService moderation;
+    private final ChatModerationService moderation;
     private final EventHub events;
 
     /**
@@ -50,7 +50,7 @@ public class ChatService {
     private final ConcurrentMap<String, Lock> sendLocks = new ConcurrentHashMap<>();
 
     public ChatService(MatchService matches, ChatMessageRepository repository, ChatRateLimiter rateLimiter,
-                       ModerationService moderation, EventHub events) {
+                       ChatModerationService moderation, EventHub events) {
         this.matches = matches;
         this.repository = repository;
         this.rateLimiter = rateLimiter;

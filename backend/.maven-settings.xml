@@ -1,3 +1,4 @@
 <settings xmlns="http://maven.apache.org/SETTINGS/1.2.0">
-    <localRepository>${user.home}/.m2/repository</localRepository>
+    <!-- Keep Maven writes inside the project workspace (portable for sandboxed builds). -->
+    <localRepository>${user.dir}/.maven-repository</localRepository>
 </settings>

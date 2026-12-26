@@ -43,6 +43,9 @@ public class SecurityConfig {
                         // Only admins may drive the simulator.
                         .requestMatchers(HttpMethod.POST, "/api/matches/*/simulate").hasRole("ADMIN")
                         .requestMatchers("/api/**").authenticated()
+                        // The built React app (served from this same service). Only reading these files is public.
+                        .requestMatchers(HttpMethod.GET, "/", "/index.html", "/assets/**", "/sw.js",
+                                "/manifest.webmanifest", "/favicon.svg", "/icons/**").permitAll()
                         .anyRequest().denyAll())
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint((req, res, e) -> writeError(res, 401, "Authentication required"))

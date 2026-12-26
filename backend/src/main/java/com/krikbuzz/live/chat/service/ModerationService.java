@@ -10,9 +10,8 @@ import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
 
 /**
- * Decides whether a chat message may be shown to everyone. This is the rule-based layer: fast, free,
- * deterministic, and it works with no API key. (An AI check for the cases rules cannot judge is added on
- * top of it later; the rules always run first.)
+ * Deterministic chat-safety rules: fast, free, and available with no API key. {@link ChatModerationService}
+ * runs these rules first and may then add an optional AI check for messages that pass.
  *
  * <p>What it blocks: links, spam (one character or one word repeated), threats, and abusive language in
  * English and Hinglish. Abuse is matched on whole words, never on parts of words, so cricket words such
