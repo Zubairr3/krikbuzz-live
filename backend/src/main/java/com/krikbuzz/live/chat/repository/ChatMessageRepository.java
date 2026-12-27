@@ -2,6 +2,7 @@ package com.krikbuzz.live.chat.repository;
 
 import com.krikbuzz.live.chat.entity.ChatMessage;
 import java.util.List;
+import java.time.Instant;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -14,4 +15,5 @@ public interface ChatMessageRepository extends JpaRepository<ChatMessage, Long> 
     List<ChatMessage> findByMatchIdAndIdGreaterThanOrderByIdAsc(String matchId, long id, Limit limit);
 
     long countByMatchId(String matchId);
+    long countByUserIdAndCreatedAtGreaterThan(long userId, Instant createdAt);
 }

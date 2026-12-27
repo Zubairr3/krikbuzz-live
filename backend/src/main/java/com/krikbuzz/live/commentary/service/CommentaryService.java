@@ -94,8 +94,8 @@ public class CommentaryService {
         Facts facts = factsFor(ball);
 
         String text = CommentaryTemplates.line(facts);
-        String source = "template";
-        if (facts.notable() && ai.isConfigured()) {
+        String source = ai.isConfigured() ? "fallback" : "template";
+        if (ai.isConfigured()) {
             Optional<String> rewritten;
             try {
                 rewritten = ai.complete(INSTRUCTION, describe(facts));

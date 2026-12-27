@@ -10,14 +10,18 @@ import com.krikbuzz.live.match.entity.ExtraType;
 import com.krikbuzz.live.match.entity.Match;
 import com.krikbuzz.live.match.entity.MatchStatus;
 import com.krikbuzz.live.match.service.ScoreService;
+import com.krikbuzz.live.simulator.TeamRoster;
 public final class MatchDtos {
 
     private MatchDtos() {
     }
 
-    public record MatchDto(String id, String title, String teamA, String teamB, MatchStatus status, int maxOvers) {
+    public record MatchDto(String id, String title, String teamA, String teamB, MatchStatus status, int maxOvers,
+                           List<String> teamARoster, List<String> teamBRoster) {
         public static MatchDto from(Match m) {
-            return new MatchDto(m.getId(), m.getTitle(), m.getTeamA(), m.getTeamB(), m.getStatus(), m.getMaxOvers());
+            return new MatchDto(m.getId(), m.getTitle(), m.getTeamA(), m.getTeamB(), m.getStatus(), m.getMaxOvers(),
+                    TeamRoster.forTeam(m.getId(), m.getTeamA(), 1),
+                    TeamRoster.forTeam(m.getId(), m.getTeamB(), 2));
         }
     }
 

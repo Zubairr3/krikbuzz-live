@@ -34,6 +34,6 @@ public class AskService {
         List<String> batters = round.stream().map(Ball::getBatter).distinct().toList();
         List<String> bowlers = round.stream().map(Ball::getBowler).distinct().toList();
         Question q = classifier.classify(question, batters, bowlers);
-        return composer.compose(q, round, match.getTeamA(), match.getTeamB());
+        return composer.compose(q, round, match.getTeamA(), match.getTeamB(), match.getMaxOvers());
     }
 }

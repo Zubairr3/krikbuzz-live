@@ -157,4 +157,34 @@ class AskApiTest {
         ask(id, t, "How many overs?")
                 .andExpect(jsonPath("$.answer", is("Innings 1: 0.3 overs bowled.")));
     }
+
+    @Test
+    void mostWicketsIsBowlerStatisticsNotTeamWickets() throws Exception {
+        ask(match(), token(), "Who took the most wickets?")
+                .andExpect(jsonPath("$.answer", containsString("Zain Qureshi")));
+    }
+
+    @Test
+    void scorecardAndSummaryUseRecordedData() throws Exception {
+        String id = match();
+        String t = token();
+        ask(id, t, "Show the scorecard")
+                .andExpect(jsonPath("$.answer", containsString("Scorecard")))
+                .andExpect(jsonPath("$.answer", containsString("Aarav Nair")));
+        ask(id, t, "Give me a match summary")
+                .andExpect(jsonPath("$.answer", containsString("innings 1")))
+                .andExpect(jsonPath("$.answer", containsString("Zain Qureshi")));
+    }
+
+    @Test
+    void unavailableTossAndAwardAreExplicit() throws Exception {
+        String t = token();
+        String id = match();
+        ask(id, t, "Who won the toss?")
+                .andExpect(jsonPath("$.grounded", is(false)))
+                .andExpect(jsonPath("$.answer", containsString("toss result")));
+        ask(id, t, "Who is the player of the match?")
+                .andExpect(jsonPath("$.grounded", is(false)))
+                .andExpect(jsonPath("$.answer", containsString("not recorded")));
+    }
 }

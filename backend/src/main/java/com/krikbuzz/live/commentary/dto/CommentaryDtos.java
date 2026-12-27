@@ -17,7 +17,7 @@ public final class CommentaryDtos {
         }
     }
 
-    /** The frame data of a "commentary" event on /ws/events. {@code source} is "ai" or "template". */
+    /** The frame data of a "commentary" event on /ws/events. {@code source} is "ai", "fallback", or "template". */
     public record CommentaryEvent(long seq, int round, int innings, String overLabel, String text, String source) {
     }
 }

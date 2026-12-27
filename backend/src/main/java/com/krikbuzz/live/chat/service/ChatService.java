@@ -48,6 +48,7 @@ public class ChatService {
      * messages reach the sockets the same as their ids, even when two fans send at the same moment.
      */
     private final ConcurrentMap<String, Lock> sendLocks = new ConcurrentHashMap<>();
+    private final ConcurrentMap<Long, Lock> userLocks = new ConcurrentHashMap<>();
 
     public ChatService(MatchService matches, ChatMessageRepository repository, ChatRateLimiter rateLimiter,
                        ChatModerationService moderation, EventHub events) {
@@ -60,30 +61,35 @@ public class ChatService {
 
     public ChatMessageDto send(String matchId, AuthUser fan, String rawText) {
         matches.require(matchId);
-
-        if (!rateLimiter.tryAcquire(fan.id())) {
-            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
-                    "You are sending messages too fast. Please wait a few seconds.");
-        }
-
-        String text = rawText == null ? "" : rawText.trim();
-        if (text.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Message text is required");
-        }
-        ModerationService.Verdict verdict = moderation.check(text);
-        if (!verdict.allowed()) {
-            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, verdict.reason());
-        }
-
-        Lock lock = sendLocks.computeIfAbsent(matchId, id -> new ReentrantLock());
-        lock.lock();
+        Lock userLock = userLocks.computeIfAbsent(fan.id(), id -> new ReentrantLock());
+        userLock.lock();
         try {
-            ChatMessage saved = repository.save(new ChatMessage(matchId, fan.id(), fan.name(), text));
-            ChatMessageDto dto = ChatMessageDto.from(saved);
-            events.publish(matchId, EventTypes.CHAT, dto); // never throws
-            return dto;
+            if (!rateLimiter.tryAcquire(fan.id())) {
+                throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
+                        "You have reached the 5-message limit. Please try again shortly.");
+            }
+
+            String text = rawText == null ? "" : rawText.trim();
+            if (text.isEmpty()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Message text is required");
+            }
+            ModerationService.Verdict verdict = moderation.check(text);
+            if (!verdict.allowed()) {
+                throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, verdict.reason());
+            }
+
+            Lock matchLock = sendLocks.computeIfAbsent(matchId, id -> new ReentrantLock());
+            matchLock.lock();
+            try {
+                ChatMessage saved = repository.save(new ChatMessage(matchId, fan.id(), fan.name(), text));
+                ChatMessageDto dto = ChatMessageDto.from(saved);
+                events.publish(matchId, EventTypes.CHAT, dto); // never throws
+                return dto;
+            } finally {
+                matchLock.unlock();
+            }
         } finally {
-            lock.unlock();
+            userLock.unlock();
         }
     }
 

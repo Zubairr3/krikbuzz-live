@@ -72,7 +72,7 @@ public class MatchSimulator {
     }
 
     /** Stops the scheduled bowling. Returns false if it was not running. */
-    public boolean stop(String matchId) {
+    public synchronized boolean stop(String matchId) {
         ScheduledFuture<?> future = running.remove(matchId);
         if (future == null) {
             return false;
@@ -108,7 +108,10 @@ public class MatchSimulator {
         return ball;
     }
 
-    private void tick(String matchId) {
+    private synchronized void tick(String matchId) {
+        if (!running.containsKey(matchId)) {
+            return;
+        }
         try {
             advance(matchId);
         } catch (Exception e) {
