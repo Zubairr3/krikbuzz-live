@@ -1,12 +1,17 @@
 import { useEffect, useState } from 'react';
 import { api, websocketBase } from '../services/api';
 
-export function useMatchLive(matchId) {
+export function useMatchLive(matchId, enabled = true) {
   const [snapshot, setSnapshot] = useState({ score: null, balls: [], chat: [], leaderboard: [], next: null, connected: false, chatConnected: false });
   const [error, setError] = useState('');
 
   useEffect(() => {
     let stopped = false;
+    if (!enabled) {
+      setSnapshot({ score: null, balls: [], chat: [], leaderboard: [], next: null, connected: false, chatConnected: false });
+      setError('');
+      return () => { stopped = true; };
+    }
     setSnapshot({ score: null, balls: [], chat: [], leaderboard: [], next: null, connected: false, chatConnected: false });
     setError('');
     let ballSocket;
@@ -19,6 +24,7 @@ export function useMatchLive(matchId) {
     let lastChatId = 0;
     let chatReplayCursor = 0;
     let chatReplayPromise;
+    let snapshotScore;
     const knownChatIds = new Set();
 
     function appendChat(messages) {
@@ -61,11 +67,16 @@ export function useMatchLive(matchId) {
           api(`/api/matches/${matchId}/predictions/next`),
         ]);
         if (stopped) return;
-        lastSeq = ballPage.balls.at(-1)?.seq || 0;
+        const currentRound = score.round || 1;
+        const currentInnings = score.innings?.at(-1)?.innings || 1;
+        const matchBalls = (ballPage.balls || []).filter(ball =>
+          ball.round === currentRound && ball.innings === currentInnings);
+        snapshotScore = score;
+        lastSeq = matchBalls.at(-1)?.seq || 0;
         lastChatId = Math.max(0, ...(chatPage.messages || []).map(message => Number(message.id) || 0));
         chatReplayCursor = lastChatId;
         (chatPage.messages || []).forEach(message => knownChatIds.add(message.id));
-        setSnapshot({ score, balls: ballPage.balls, chat: chatPage.messages || [],
+        setSnapshot({ score, balls: matchBalls, chat: chatPage.messages || [],
           leaderboard: leaderboard.leaderboard || [], next, connected: false, chatConnected: false });
         setError('');
       } catch (e) {
@@ -112,12 +123,21 @@ export function useMatchLive(matchId) {
             api(`/api/matches/${matchId}/scoreboard`),
             api(`/api/matches/${matchId}/predictions/next`),
             refreshLeaderboard ? api(`/api/matches/${matchId}/leaderboard`) : Promise.resolve(null),
-          ]).then(([score, next, leaderboard]) => setSnapshot(previous => ({
-            ...previous,
-            score,
-            next,
-            ...(leaderboard ? { leaderboard: leaderboard.leaderboard || [] } : {}),
-          }))).catch(() => {});
+          ]).then(([score, next, leaderboard]) => {
+            snapshotScore = score;
+            const round = score.round || 1;
+            const innings = score.innings?.at(-1)?.innings || 1;
+            setSnapshot(previous => {
+              const balls = previous.balls.filter(item => item.round === round && item.innings === innings);
+              return {
+                ...previous,
+                balls,
+                score,
+                next,
+                ...(leaderboard ? { leaderboard: leaderboard.leaderboard || [] } : {}),
+              };
+            });
+          }).catch(() => {});
         } catch { /* Ignore malformed socket frames; replay recovers stored deliveries. */ }
       };
       ballSocket.onclose = () => {
@@ -162,7 +182,7 @@ export function useMatchLive(matchId) {
       ballSocket?.close();
       eventSocket?.close();
     };
-  }, [matchId]);
+  }, [matchId, enabled]);
 
   return {
     ...snapshot,

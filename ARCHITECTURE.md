@@ -86,6 +86,8 @@ frontend/src/
 
 `main.jsx` selects the match and active panel and owns the authenticated session/account menu. Feature components own their local form state and call the shared API helper. `useMatchLive` owns the snapshot and WebSocket lifetime, reconnects both sockets, replays missed balls and chat, and returns updates to chat and leaderboard state. The API helper adds the saved bearer token consistently and provides readable HTTP/validation errors. The service worker handles the offline shell and displays background push events.
 
+The match list DTO includes team rosters used to present fixture-specific player choices. The frontend derives batting/bowling aggregates and crease candidates only from recorded deliveries and roster order; it labels unavailable crease state rather than claiming an undetermined batter is current.
+
 ## Data and operations
 
 JPA entities include user, match, ball, prediction, chat message, and push subscription. Local H2 is for development; use persistent PostgreSQL for deployment. `ddl-auto=update` is configured, so a production schema migration process should be introduced before making incompatible schema changes. Redis, Gemini, and Web Push are optional integrations configured by environment variables. Never put private values in frontend variables or Git.

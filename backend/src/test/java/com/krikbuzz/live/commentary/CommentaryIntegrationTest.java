@@ -144,6 +144,7 @@ class CommentaryIntegrationTest {
 
     @Test
     void everyBallGetsATemplateLine_storedAndBroadcast() throws Exception {
+        ai.configured = false;
         List<String> events = listen("/ws/events");
         await().atMost(5, TimeUnit.SECONDS).until(() -> eventHub.connections(matchId) == 1);
 
@@ -156,7 +157,7 @@ class CommentaryIntegrationTest {
         assertThat(data.path("text").asText()).isEqualTo("Zain Qureshi to Aarav Nair, 1 run.");
         assertThat(balls.findByMatchIdAndSeq(matchId, ball.getSeq()).orElseThrow().getCommentary())
                 .isEqualTo(data.path("text").asText());
-        assertThat(ai.calls.get()).isZero(); // an ordinary ball never asks the AI
+        assertThat(ai.calls.get()).isZero(); // provider disabled: no AI request
     }
 
     @Test
@@ -174,6 +175,22 @@ class CommentaryIntegrationTest {
     }
 
     @Test
+    void anOrdinaryBallAsksTheAiAndStoresAcceptedAiSource() throws Exception {
+        ai.behaviour = (i, in) -> Optional.of("Aarav Nair faces Zain Qureshi for 1 run.");
+        List<String> events = listen("/ws/events");
+        await().atMost(5, TimeUnit.SECONDS).until(() -> eventHub.connections(matchId) == 1);
+
+        Ball ball = bowl(1, false);
+
+        await().atMost(5, TimeUnit.SECONDS).until(() -> commentaryFrames(events).size() == 1);
+        JsonNode data = commentaryFrames(events).get(0).path("data");
+        assertThat(data.path("source").asText()).isEqualTo("ai");
+        assertThat(ai.calls.get()).isEqualTo(1);
+        assertThat(balls.findByMatchIdAndSeq(matchId, ball.getSeq()).orElseThrow().getCommentary())
+                .isEqualTo(data.path("text").asText());
+    }
+
+    @Test
     void anAiLineWithInventedNumbersIsRejected_andTheTemplateIsUsed() throws Exception {
         ai.behaviour = (i, in) -> Optional.of("Aarav Nair hits his 100th six, a world record!");
         List<String> events = listen("/ws/events");
@@ -183,18 +200,19 @@ class CommentaryIntegrationTest {
 
         await().atMost(5, TimeUnit.SECONDS).until(() -> commentaryFrames(events).size() == 1);
         JsonNode data = commentaryFrames(events).get(0).path("data");
-        assertThat(data.path("source").asText()).isEqualTo("template");
+        assertThat(data.path("source").asText()).isEqualTo("fallback");
         assertThat(data.path("text").asText()).startsWith("SIX!").doesNotContain("100");
         assertThat(ai.calls.get()).isEqualTo(1);
     }
 
     @Test
     void aWicketAsksTheAi_andANonNotableBallDoesNot() {
+        ai.configured = true;
         bowl(2, false);
         bowl(0, true);
         await().atMost(5, TimeUnit.SECONDS).until(
                 () -> balls.findByMatchIdOrderBySeqAsc(matchId).stream().allMatch(b -> b.getCommentary() != null));
-        assertThat(ai.calls.get()).isEqualTo(1);
+        assertThat(ai.calls.get()).isEqualTo(2);
     }
 
     @Test

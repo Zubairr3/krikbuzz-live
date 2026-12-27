@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -191,6 +192,7 @@ class ChatApiTest {
             send(id, fan, "message " + i).andExpect(status().isCreated());
         }
         send(id, fan, "message 6").andExpect(status().isTooManyRequests())
+                .andExpect(header().string("Retry-After", "10"))
                 .andExpect(jsonPath("$.error", notNullValue()));
 
         assertThat(chatMessages.countByMatchId(id)).isEqualTo(5);
@@ -227,15 +229,15 @@ class ChatApiTest {
     }
 
     @Test
-    void blockedMessagesStillCountTowardsTheLimit() throws Exception {
+    void blockedMessagesDoNotConsumeAcceptedMessageSlots() throws Exception {
         String id = newMatch();
         Fan fan = signup("Asha");
 
         for (int i = 0; i < 5; i++) {
             send(id, fan, "you bastard").andExpect(status().isUnprocessableEntity());
         }
-        send(id, fan, "a perfectly nice message").andExpect(status().isTooManyRequests());
-        assertThat(chatMessages.countByMatchId(id)).isZero();
+        send(id, fan, "a perfectly nice message").andExpect(status().isCreated());
+        assertThat(chatMessages.countByMatchId(id)).isEqualTo(1);
     }
 
     // ---- history ----

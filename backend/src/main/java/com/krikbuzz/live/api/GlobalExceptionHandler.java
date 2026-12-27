@@ -3,6 +3,7 @@ package com.krikbuzz.live.api;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -16,6 +17,11 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(ResponseStatusException.class)
     ResponseEntity<Map<String, Object>> handleStatus(ResponseStatusException e) {
+        if (e.getStatusCode() == HttpStatus.TOO_MANY_REQUESTS) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .header(HttpHeaders.RETRY_AFTER, "10")
+                    .body(Map.of("error", e.getReason() == null ? "Message limit reached. Please try again shortly." : e.getReason()));
+        }
         return ResponseEntity.status(e.getStatusCode())
                 .body(Map.of("error", e.getReason() == null ? "Request failed" : e.getReason()));
     }

@@ -9,6 +9,9 @@ import { AskPanel } from './features/ask/AskPanel';
 import { FanZone } from './features/chat/FanZone';
 import { BallFeed, InningsRecap, Scoreboard } from './features/match/Scoreboard';
 import { PredictionsPanel } from './features/predictions/PredictionsPanel';
+import { KrikbuzzMark } from './components/KrikbuzzMark';
+import { TeamIdentity } from './components/TeamIdentity';
+import { applyTheme, initialTheme } from './services/theme';
 import './style.css';
 
 function App() {
@@ -21,14 +24,30 @@ function App() {
   const [notice, setNotice] = useState('');
   const [online, setOnline] = useState(() => navigator.onLine);
   const [installPrompt, setInstallPrompt] = useState(null);
-  const live = useMatchLive(matchId);
+  const [theme, setTheme] = useState(initialTheme);
+  const [backendUnavailable, setBackendUnavailable] = useState(null);
+  const [retrying, setRetrying] = useState(false);
+  const live = useMatchLive(matchId, backendUnavailable === false);
   const match = matches.find(item => item.id === matchId);
 
-  useEffect(() => {
-    api('/api/matches').then(items => {
+  useEffect(() => applyTheme(theme), [theme]);
+
+  async function loadMatches() {
+    setRetrying(true);
+    try {
+      const items = await api('/api/matches');
       setMatches(items);
+      setBackendUnavailable(false);
+      setNotice('');
       if (items.length && !items.some(item => item.id === matchId)) setMatchId(items[0].id);
-    }).catch(error => setNotice(error.message));
+    } catch (error) {
+      setBackendUnavailable(true);
+      setNotice('');
+    } finally { setRetrying(false); }
+  }
+
+  useEffect(() => {
+    loadMatches();
   }, []);
 
   useEffect(() => {
@@ -89,8 +108,9 @@ function App() {
   }
 
   return <div className="shell">
-    <header><a className="brand" href="#top"><span className="brandmark">K</span><span>KRIK<span className="lime">BUZZ</span><small>LIVE MATCH CENTRE</small></span></a>
+    <header><a className="brand" href="#top"><KrikbuzzMark className="brandmark"/><span>KRIK<span className="lime">BUZZ</span><small>LIVE MATCH CENTRE</small></span></a>
       <div className="header-right"><span className="live demo-live"><i/> DEMO SIMULATION</span>
+        <button className="theme-toggle" type="button" aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`} onClick={() => setTheme(value => value === 'light' ? 'dark' : 'light')}>{theme === 'light' ? '☾' : '☀'}</button>
         {!online && <span className="offline-status" role="status">OFFLINE · CACHED SCORE</span>}
         {installPrompt && <button className="signin" onClick={async () => { installPrompt.prompt(); await installPrompt.userChoice; setInstallPrompt(null); }}>Install app</button>}
         {session ? <div className="account-wrap">
@@ -103,23 +123,31 @@ function App() {
       </div>
     </header>
     <main id="top">
+      {backendUnavailable === true && <section className="backend-state" role="alert">
+        <div><b>Backend connection unavailable</b><p>Live match data cannot be loaded. Start Spring Boot to use the real application; no preview or mock score is being shown.</p></div>
+        <button className="green" disabled={retrying} onClick={loadMatches}>{retrying ? 'Retrying…' : 'Retry connection'}</button>
+      </section>}
       <div className="eyebrow">THE GAME, AS IT HAPPENS <span>✳</span></div>
       <div className="title-row"><div><h1>Match <em>centre.</em></h1><p className="sub">Every delivery. Every conversation. One place.</p></div>
       </div>
-      <div className="match-selector" aria-label="Choose simulated match">
-        {matches.map(item => <button type="button" key={item.id} className={item.id === matchId ? 'match-card selected' : 'match-card'} onClick={() => setMatchId(item.id)}>
-          <span className="match-category">{item.id === 'india-pakistan' ? 'FEATURED CLASSIC' : item.id.startsWith('india-') ? 'INTERNATIONAL' : item.id === 'demo' ? 'OTHER DEMO' : 'IPL DEMO'}</span>
-          <b>{item.teamA} <small>vs</small> {item.teamB}</b>
-          <span className="match-status">● Demo Simulation</span>
-        </button>)}
+      <div className="match-selector" aria-label="Select a match">
+        <label htmlFor="match-select">SELECT A MATCH</label>
+        <select id="match-select" value={matchId} onChange={event => setMatchId(event.target.value)}>
+          <option value="" disabled>Choose a match</option>
+          {matches.map(item => <option key={item.id} value={item.id}>
+            {item.id === 'csk-mi' ? 'CSK vs MI' : item.id === 'rcb-kkr' ? 'RCB vs KKR' : `${item.teamA} vs ${item.teamB}`} — {item.id === 'demo' ? 'Original demo · DEMO SIMULATION' : item.id.startsWith('india-') ? 'International · DEMO SIMULATION' : 'IPL · DEMO SIMULATION'}
+          </option>)}
+        </select>
+        {match && <div className="selected-match-context"><div className="selected-teams"><TeamIdentity name={match.teamA}/><b>{match.teamA}</b><span className="versus">vs</span><b>{match.teamB}</b><TeamIdentity name={match.teamB}/></div><span>{match.id === 'demo' ? 'Original demo' : match.id.startsWith('india-') ? 'International simulation' : 'IPL simulation'} · DEMO SIMULATION</span></div>}
       </div>
       {(notice || live.error) && <div className="notice" role="status">{notice || live.error}<button aria-label="Dismiss message" onClick={() => setNotice('')}>×</button></div>}
       {showAuth && !session && <AuthForm onClose={() => setShowAuth(false)} onAuthenticated={authenticate} onNotice={setNotice}/>}
-      <Scoreboard match={match} matchId={matchId} connected={live.connected} score={live.score} balls={live.balls} onPush={enablePush}/>
+      {backendUnavailable === false && <Scoreboard match={match} matchId={matchId} connected={live.connected} score={live.score} balls={live.balls} onPush={enablePush}/>}
+      {backendUnavailable === false && <>
       <InningsRecap matchId={matchId} score={live.score}/>
       <nav className="tabs" aria-label="Match features">{[['match', 'Ball by ball'], ['predict', 'Predictions'], ['fans', 'Fan zone'], ['ask', 'Ask the match'], ...(session?.user?.role === 'ADMIN' ? [['admin', 'Admin']] : [])].map(([key, label]) =>
         <button className={tab === key ? 'selected' : ''} aria-current={tab === key ? 'page' : undefined} onClick={() => setTab(key)} key={key}>{label}</button>)}</nav>
-      {tab === 'match' && <div className="columns"><BallFeed balls={live.balls}/><aside className="card"><div className="section-head"><div><label>FAN PULSE</label><h2>Top predictors</h2></div><span>🏅</span></div>
+      {tab === 'match' && <div className="columns"><BallFeed matchId={matchId} balls={live.balls}/><aside className="card"><div className="section-head"><div><label>FAN PULSE</label><h2>Top predictors</h2></div><span>🏅</span></div>
         {live.leaderboard.length ? live.leaderboard.slice(0, 8).map(player => <div className="rank" key={player.userId}><span>{String(player.rank).padStart(2, '0')}</span><b>{player.name}</b><strong>{player.points} pts</strong></div>) : <div className="empty">Predict the next over and claim the top spot.</div>}
         <button className="green wide" onClick={() => setTab('predict')}>Make a prediction →</button></aside></div>}
       {tab === 'predict' && <PredictionsPanel matchId={matchId} next={live.next} authenticated={Boolean(session)} onSignIn={requireSignIn} onNotice={setNotice} onLeaderboard={players => live.setLeaderboard(players)}/>}
@@ -139,6 +167,7 @@ function App() {
           }}>Append 12 deliveries</button>
         </div>
       </section>}
+      </>}
     </main>
     <footer>KRIKBUZZ LIVE <span>Built for the last ball and the next one.</span></footer>
   </div>;

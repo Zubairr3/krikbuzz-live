@@ -26,9 +26,15 @@ export function AskPanel({ matchId, authenticated, onSignIn }) {
     instance.onend = () => setVoiceState('idle');
     instance.onerror = event => {
       setVoiceState('idle');
+      if (event.error === 'no-speech') {
+        setVoiceError('No speech was detected. Try again, or type your question below.');
+        return;
+      }
       setVoiceError(event.error === 'not-allowed' || event.error === 'service-not-allowed'
         ? 'Microphone permission was denied. Allow microphone access and try again.'
-        : `Voice recognition error: ${event.error || 'unable to recognise speech'}.`);
+        : event.error === 'audio-capture'
+          ? 'No microphone was available. Check your device and retry, or type your question.'
+          : `Voice recognition could not complete (${event.error || 'unknown error'}). You can retry or type your question.`);
     };
     instance.onresult = event => setQuestion(event.results[0][0].transcript);
     setRecognition(instance);

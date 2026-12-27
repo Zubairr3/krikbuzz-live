@@ -33,10 +33,14 @@ public class AnswerComposer {
 
     /** @param balls the balls of the current round, oldest first */
     public AskResponse compose(Question q, List<Ball> balls) {
-        return compose(q, balls, null, null);
+        return compose(q, balls, null, null, 20);
     }
 
     public AskResponse compose(Question q, List<Ball> balls, String teamA, String teamB) {
+        return compose(q, balls, teamA, teamB, 20);
+    }
+
+    public AskResponse compose(Question q, List<Ball> balls, String teamA, String teamB, int maxOvers) {
         String topic = q.topic().name();
         switch (q.topic()) {
             case FUTURE:
@@ -85,6 +89,30 @@ public class AnswerComposer {
             case RUN_RATE:
                 return score.map(s -> ok(topic, "Innings " + innings + " run rate is " + s.runRate()
                         + " runs per over.")).orElseGet(() -> notStarted(topic, innings));
+            case RUN_RATE_COMPARISON:
+                return runRateComparison(topic, all, teamA, teamB);
+            case REQUIRED_RUN_RATE:
+                return requiredRunRate(topic, balls, all, maxOvers);
+            case OVERS_REMAINING:
+                return oversRemaining(topic, score, innings, maxOvers);
+            case HIGHEST_TEAM_SCORE:
+                return highestTeamScore(topic, all);
+            case TOP_BOWLER:
+                return topBowler(topic, balls);
+            case TOP_SIXES:
+                return topBoundaryPlayer(topic, balls, 6, "six");
+            case TOP_BOUNDARIES:
+                return topBoundaryPlayer(topic, balls, 4, "four");
+            case SCORECARD:
+                return scorecard(topic, balls, all);
+            case MATCH_SUMMARY:
+                return matchSummary(topic, balls, all);
+            case LAST_OVER:
+                return lastOver(topic, inInnings);
+            case TOSS:
+                return refuse(topic, "The toss result is not stored in this match's recorded data.");
+            case PLAYER_OF_MATCH:
+                return refuse(topic, "A player-of-the-match award is not recorded in this match's data.");
             case TOP_BATTER:
                 return topBatter(topic, innings, inInnings);
             case PLAYER_RUNS:
@@ -109,6 +137,104 @@ public class AnswerComposer {
             default:
                 return refuse(topic, CANT_FIND);
         }
+    }
+
+    private AskResponse runRateComparison(String topic, List<InningsScore> all, String teamA, String teamB) {
+        if (all.isEmpty()) return refuse(topic, CANT_FIND);
+        InningsScore first = all.stream().filter(s -> s.innings() == 1).findFirst().orElse(null);
+        InningsScore second = all.stream().filter(s -> s.innings() == 2).findFirst().orElse(null);
+        if (first == null) return refuse(topic, CANT_FIND);
+        String a = teamA == null ? "Innings 1" : teamA;
+        if (second == null) return ok(topic, a + " has a run rate of " + first.runRate() + " runs per over; innings 2 has not started.");
+        String b = teamB == null ? "Innings 2" : teamB;
+        if (first.runRate() > second.runRate()) return ok(topic, a + " has the better run rate: " + first.runRate()
+                + " versus " + b + " at " + second.runRate() + " runs per over.");
+        if (second.runRate() > first.runRate()) return ok(topic, b + " has the better run rate: " + second.runRate()
+                + " versus " + a + " at " + first.runRate() + " runs per over.");
+        return ok(topic, a + " and " + b + " have equal run rates of " + first.runRate() + " runs per over.");
+    }
+
+    private AskResponse requiredRunRate(String topic, List<Ball> balls, List<InningsScore> all, int maxOvers) {
+        if (all.stream().noneMatch(s -> s.innings() == 2)) return refuse(topic, "Required run rate is available only after the chase begins.");
+        int target = all.stream().filter(s -> s.innings() == 1).mapToInt(InningsScore::runs).findFirst().orElse(-1) + 1;
+        InningsScore chase = all.stream().filter(s -> s.innings() == 2).findFirst().orElseThrow();
+        int remainingBalls = Math.max(0, maxOvers * 6 - chase.legalBalls());
+        if (remainingBalls == 0) return refuse(topic, "No overs remain, so required run rate cannot be calculated.");
+        int needed = Math.max(0, target - chase.runs());
+        return ok(topic, "Required run rate is " + String.format(java.util.Locale.ROOT, "%.2f", needed * 6.0 / remainingBalls)
+                + " runs per over (" + needed + " runs needed from " + remainingBalls + " balls).");
+    }
+
+    private AskResponse oversRemaining(String topic, Optional<InningsScore> score, int innings, int maxOvers) {
+        if (score.isEmpty()) return notStarted(topic, innings);
+        int remaining = Math.max(0, maxOvers * 6 - score.get().legalBalls());
+        return ok(topic, remaining + " legal balls remain (" + (remaining / 6) + "." + (remaining % 6) + " overs).");
+    }
+
+    private AskResponse highestTeamScore(String topic, List<InningsScore> all) {
+        if (all.isEmpty()) return refuse(topic, CANT_FIND);
+        int max = all.stream().mapToInt(InningsScore::runs).max().orElse(0);
+        List<Integer> innings = all.stream().filter(s -> s.runs() == max).map(InningsScore::innings).toList();
+        return ok(topic, "The highest recorded team innings score in this match is " + max + " runs (innings "
+                + innings.stream().map(String::valueOf).reduce((a,b) -> a + " and " + b).orElse("") + ").");
+    }
+
+    private AskResponse topBowler(String topic, List<Ball> balls) {
+        Map<String, Integer> wickets = new LinkedHashMap<>();
+        balls.stream().filter(b -> b.isWicket() && !"run out".equalsIgnoreCase(b.getWicketType()))
+                .forEach(b -> wickets.merge(b.getBowler(), 1, Integer::sum));
+        if (wickets.isEmpty()) return ok(topic, "No bowler has taken a recorded wicket.");
+        int max = wickets.values().stream().max(Integer::compareTo).orElse(0);
+        List<String> names = wickets.entrySet().stream().filter(e -> e.getValue() == max).map(Map.Entry::getKey).toList();
+        return ok(topic, String.join(" and ", names) + " have taken the most wickets with " + plural(max, "wicket") + ".");
+    }
+
+    private AskResponse topBoundaryPlayer(String topic, List<Ball> balls, int boundaryRuns, String label) {
+        Map<String, Integer> totals = new LinkedHashMap<>();
+        balls.stream().filter(b -> b.getRuns() == boundaryRuns).forEach(b -> totals.merge(b.getBatter(), 1, Integer::sum));
+        if (totals.isEmpty()) return ok(topic, "No " + label + "s have been recorded.");
+        int max = totals.values().stream().max(Integer::compareTo).orElse(0);
+        List<String> names = totals.entrySet().stream().filter(e -> e.getValue() == max).map(Map.Entry::getKey).toList();
+        return ok(topic, String.join(" and ", names) + " have hit the most " + label + "s with " + max + ".");
+    }
+
+    private AskResponse scorecard(String topic, List<Ball> balls, List<InningsScore> scores) {
+        if (balls.isEmpty()) return refuse(topic, CANT_FIND);
+        StringBuilder out = new StringBuilder("Scorecard: ");
+        for (InningsScore s : scores) {
+            out.append("innings ").append(s.innings()).append(" ").append(s.runs()).append("/").append(s.wickets())
+                    .append(" in ").append(s.overs()).append(" overs; ");
+        }
+        out.append("batting figures: ");
+        batterStats(balls).forEach((name, stats) -> out.append(name).append(" ").append(stats.runs).append("(")
+                .append(stats.balls).append("), "));
+        out.setLength(Math.max(0, out.length() - 2));
+        out.append(". Bowling figures: ");
+        bowlerStats(balls).forEach((name, stats) -> out.append(name).append(" ").append(stats.wickets).append("/")
+                .append(stats.runs).append(", "));
+        out.setLength(Math.max(0, out.length() - 2));
+        out.append(".");
+        return ok(topic, out.toString());
+    }
+
+    private AskResponse matchSummary(String topic, List<Ball> balls, List<InningsScore> scores) {
+        if (balls.isEmpty()) return refuse(topic, CANT_FIND);
+        InningsScore latest = scores.get(scores.size() - 1);
+        Ball last = balls.get(balls.size() - 1);
+        return ok(topic, "The match is in innings " + latest.innings() + ": " + latest.runs() + "/" + latest.wickets()
+                + " after " + latest.overs() + " overs. The last recorded delivery was by " + last.getBowler()
+                + " to " + last.getBatter() + ".");
+    }
+
+    private AskResponse lastOver(String topic, List<Ball> inInnings) {
+        if (inInnings.isEmpty()) return refuse(topic, CANT_FIND);
+        int over = inInnings.get(inInnings.size() - 1).getOver();
+        List<Ball> last = inInnings.stream().filter(b -> b.getOver() == over).toList();
+        if (last.isEmpty()) return refuse(topic, CANT_FIND);
+        int runs = last.stream().mapToInt(Ball::totalRuns).sum();
+        int wickets = (int) last.stream().filter(Ball::isWicket).count();
+        return ok(topic, "Over " + (over + 1) + " produced " + runs + " runs and " + wickets
+                + " wicket(s) across " + last.size() + " recorded delivery entries.");
     }
 
     private AskResponse currentBatters(String topic, int innings, List<Ball> inInnings) {
@@ -215,6 +341,31 @@ public class AnswerComposer {
 
     private static AskResponse notStarted(String topic, int innings) {
         return new AskResponse("Innings " + innings + " hasn't started yet.", true, topic);
+    }
+
+    private record PlayerStats(int runs, int balls, int fours, int sixes) { }
+
+    private record BowlerStats(int runs, int balls, int wickets) { }
+
+    private static Map<String, PlayerStats> batterStats(List<Ball> balls) {
+        Map<String, PlayerStats> out = new LinkedHashMap<>();
+        balls.forEach(b -> {
+            PlayerStats s = out.getOrDefault(b.getBatter(), new PlayerStats(0,0,0,0));
+            out.put(b.getBatter(), new PlayerStats(s.runs + b.getRuns(),
+                    s.balls + (b.isLegal() ? 1 : 0), s.fours + (b.getRuns() == 4 ? 1 : 0),
+                    s.sixes + (b.getRuns() == 6 ? 1 : 0)));
+        });
+        return out;
+    }
+
+    private static Map<String, BowlerStats> bowlerStats(List<Ball> balls) {
+        Map<String, BowlerStats> out = new LinkedHashMap<>();
+        balls.forEach(b -> {
+            BowlerStats s = out.getOrDefault(b.getBowler(), new BowlerStats(0,0,0));
+            out.put(b.getBowler(), new BowlerStats(s.runs + b.totalRuns(),
+                    s.balls + (b.isLegal() ? 1 : 0), s.wickets + (b.isWicket() && !"run out".equalsIgnoreCase(b.getWicketType()) ? 1 : 0)));
+        });
+        return out;
     }
 
     private static String plural(int n, String noun) {

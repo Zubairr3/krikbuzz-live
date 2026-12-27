@@ -20,7 +20,9 @@ public class QuestionClassifier {
 
     public enum Topic {
         SCORE, WICKETS, OVERS, RUN_RATE, TOP_BATTER, PLAYER_RUNS, BOWLER_WICKETS, BOUNDARIES, EXTRAS,
-        LAST_BALL, LEADING, CURRENT_INNINGS, CURRENT_TEAM, CURRENT_BATTERS, CURRENT_BOWLER,
+        LAST_BALL, LAST_OVER, LEADING, CURRENT_INNINGS, CURRENT_TEAM, CURRENT_BATTERS, CURRENT_BOWLER,
+        TOP_BOWLER, TOP_SIXES, TOP_BOUNDARIES, SCORECARD, MATCH_SUMMARY, REQUIRED_RUN_RATE,
+        OVERS_REMAINING, HIGHEST_TEAM_SCORE, RUN_RATE_COMPARISON, TOSS, PLAYER_OF_MATCH,
         /** Refusals: */
         FUTURE, UNKNOWN_PLAYER, UNSUPPORTED
     }
@@ -78,6 +80,26 @@ public class QuestionClassifier {
     }
 
     private static Optional<Topic> byKeyword(String q) {
+        if (has(q, "player of the match", "man of the match", "player of match")) return Optional.of(Topic.PLAYER_OF_MATCH);
+        if (has(q, "who won the toss", "toss result", "won toss")) return Optional.of(Topic.TOSS);
+        if (has(q, "match summary", "summary of the match", "summarise", "summarize")) return Optional.of(Topic.MATCH_SUMMARY);
+        if (has(q, "full scorecard", "show the scorecard", "batting scorecard", "bowling scorecard",
+                "scorecard")) return Optional.of(Topic.SCORECARD);
+        if (has(q, "which team has the better run rate", "better run rate", "compare run rates", "run rates")) {
+            return Optional.of(Topic.RUN_RATE_COMPARISON);
+        }
+        if (has(q, "required run rate", "required rr")) return Optional.of(Topic.REQUIRED_RUN_RATE);
+        if (has(q, "overs remaining", "overs left", "how many overs are left")) return Optional.of(Topic.OVERS_REMAINING);
+        if (has(q, "highest team score", "highest innings score", "highest score in this match")) {
+            return Optional.of(Topic.HIGHEST_TEAM_SCORE);
+        }
+        if (has(q, "last over", "previous over", "what happened in the over")) return Optional.of(Topic.LAST_OVER);
+        if (has(q, "who took the most wickets", "most wickets", "highest wicket taker",
+                "leading wicket taker")) return Optional.of(Topic.TOP_BOWLER);
+        if (has(q, "hit the most sixes", "most sixes", "maximums")) return Optional.of(Topic.TOP_SIXES);
+        if (has(q, "most boundaries", "hit the most fours", "most fours", "four most")) {
+            return Optional.of(Topic.TOP_BOUNDARIES);
+        }
         if (has(q, "who is batting", "who are batting", "batters at the crease", "at the crease",
                 "current batters", "on strike")) {
             return Optional.of(Topic.CURRENT_BATTERS);

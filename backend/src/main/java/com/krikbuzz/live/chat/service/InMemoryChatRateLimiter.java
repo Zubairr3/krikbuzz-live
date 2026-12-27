@@ -8,7 +8,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.LongSupplier;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Component;
 
 /**
  * Sliding-window limit: at most {@code maxMessages} per fan in any {@code window}. (Default: 5 in 10 s.)
@@ -21,7 +20,6 @@ import org.springframework.stereotype.Component;
  * <p>All work for one fan happens inside {@link ConcurrentHashMap#compute}, which runs one call at a
  * time per key: two parallel requests from the same fan can never both take the last free slot.
  */
-@Component
 public class InMemoryChatRateLimiter implements ChatRateLimiter {
 
     /** Every this many calls, fans who have gone quiet are forgotten so the map cannot grow forever. */

@@ -18,7 +18,7 @@ Requirements: Java 21, Maven, Node 20+. Run the API and Vite separately:
 1. Set a private `JWT_SECRET` of 32+ characters in the shell or IDE Run Configuration. Spring does not automatically load `.env`; `.env.example` is a variable-name reference.
 2. `cd backend; mvn spring-boot:run`. This repository does not include a Maven wrapper. Without database variables, local development uses ephemeral H2.
 3. In another terminal: `cd frontend; npm install; npm run dev`. The Vite dev server needs API proxying or set `VITE_API_URL` to the backend origin; production serves the Vite build from Spring on one origin.
-4. `cd backend; mvn test` to run the backend unit/contract suite. `cd frontend; npm test` checks session persistence/expiry/logout and `npm run build` verifies the frontend bundle.
+4. `cd backend; mvn test` to run the backend unit/contract suite. `cd frontend; npm test` runs frontend Node tests and `npm run build` verifies the frontend bundle.
 
 ## Configuration and secrets
 
@@ -51,7 +51,7 @@ Required routes are retained: `GET /api/health`, auth signup/login, match list/b
 
 ## Tests and feature limits
 
-Verification on 2026-12-27: `mvn test` passed (249 tests, zero failures) on the available Java 24 runtime with Maven compiler `--release 21`; `npm test` passed (4 tests); `npm run build` passed. A local H2 smoke check verified health, demo match/scoreboard, signup, login, Ask the Match, chat history and prediction creation. The Docker image, Render PostgreSQL, Gemini provider, Redis multi-instance relay, and real browser push delivery still need their external runtime/configuration to be verified. The summary panel loads `GET /api/matches/{id}/innings/{round}/{innings}/summary` and shows three scorecard-derived highlights. Background wicket push uses persisted browser subscriptions and VAPID. Generate a fresh pair privately with `npx --yes web-push generate-vapid-keys`, save both keys and `VAPID_SUBJECT` in Render Environment, sign in on the site, select **Wicket alerts**, and allow browser permission. `GET /api/push/vapid` returns the public key; authenticated `POST /api/push/subscriptions` registers the endpoint and encryption keys; wicket balls trigger delivery. Authenticated `DELETE /api/push/subscriptions` removes a subscription. Redis behavior still needs a provisioned service and a live multi-instance test; push delivery needs your VAPID values and a real browser subscription to validate end to end.
+Verification on 2026-12-27: after a clean backend target run, `mvn test` passed 257 tests with zero failures; `npm test` passed 9 tests; `npm run build` passed. The Docker image, Render PostgreSQL, Gemini provider, Redis multi-instance relay, real browser push delivery and physical-device PWA behavior still require external runtime/configuration or browser verification. The professional match selector and scorecard should be verified in a browser at desktop and mobile widths. Redis needs a provisioned service and live multi-instance test; push delivery needs valid VAPID values and a real browser subscription.
 
 For plain-language local setup, feature checks, GitHub safety, Render deployment, and troubleshooting, follow [WALKTHROUGH.txt](WALKTHROUGH.txt). For package responsibilities and request flows, see [ARCHITECTURE.md](ARCHITECTURE.md).
 
