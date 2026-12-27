@@ -131,8 +131,7 @@ The deployment should also be checked in an incognito browser. A successful loca
 
 **External verification still needed:** Live Gemini provider behavior, Redis multi-instance operation, real browser push delivery, physical-device PWA behavior, and the challenge's 50-client latency/load target require configured infrastructure and dedicated runtime testing.
 
-For package responsibilities, data flow, replay behavior, and scaling trade-offs, see [ARCHITECTURE.md](ARCHITECTURE.md). For additional setup and troubleshooting notes, see [WALKTHROUGH.txt](WALKTHROUGH.txt).
-
+For package responsibilities, data flow, replay behavior, and scaling trade-offs, see [ARCHITECTURE.md](ARCHITECTURE.md). 
 ## AI usage
 
 AI tools were used during development to help inspect the codebase, discuss implementation choices, identify issues, and improve parts of the implementation and documentation.
